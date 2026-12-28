@@ -126,7 +126,12 @@ jobs:
               policy = dict((x.strip().split()[0], x.strip().split()[1:]) for x in response.getheader('Content-Security-Policy').split(';'))
               assert 'https://basemap.mbb2.com' in policy['script-src']
               assert 'https://d2olf7uq5h0r9a.cloudfront.net/widget-themes/' in policy['style-src']
-              assert 'https://basemap.mbb2.com' not in policy['connect-src']
+              assert 'https://basemap.mbb2.com' in policy['connect-src']
+              assert 'https://cdn.jsdelivr.net' in policy['script-src']
+              assert {'https://d2w6u17ngtanmy.cloudfront.net', 'https://basemap.mbb2.com'} <= set(policy['style-src'])
+              assert {'https://dngu9c9cm21ua.cloudfront.net', 'https://basemap.mbb2.com', 'https://www.leadsandcontacts.com', 'https://s3.amazonaws.com/bluefiregroup/', 'https://s3.amazonaws.com/lacstorage.leadsandcontacts.com/', 'https://s3.us-east-1.amazonaws.com/lacstorage.leadsandcontacts.com/'} <= set(policy['img-src'])
+              assert policy['worker-src'] == ["'self'", 'blob:']
+              assert "'unsafe-eval'" not in policy['script-src']
               assert policy['frame-src'] == ["'none'"] and policy['form-action'] == ["'self'"]
               assert not any(x == '*' or x == 'https:' or 'google.com/maps' in x for x in policy['script-src'])
               response.read()
@@ -140,7 +145,7 @@ jobs:
               response.read()
           finally:
               conn.close()
-          print('PASS narrow observed IDX source policy, held frames and oversized tRPC batch rejected before body processing')
+          print('PASS account-specific IDX source policy, held frames and oversized tRPC batch rejected before body processing')
           status, kind, data = request('/sitemap.xml')
           assert status == 200 and 'xml' in kind, (status, kind)
           urls = [el.text for el in ET.fromstring(data).findall('.//{*}loc')]

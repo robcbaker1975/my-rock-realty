@@ -58,16 +58,19 @@ async function startServer() {
       "default-src 'self'",
       // Self + Buying Buddy (mbb2.com, d2w6u17ngtanmy CloudFront)
       // 'unsafe-inline' required: Buying Buddy inline init script in index.html
-      "script-src 'self' 'unsafe-inline' https://www.mbb2.com https://d2w6u17ngtanmy.cloudfront.net https://basemap.mbb2.com",
+      "script-src 'self' 'unsafe-inline' https://www.mbb2.com https://d2w6u17ngtanmy.cloudfront.net https://basemap.mbb2.com https://cdn.jsdelivr.net",
       // Self + Google Fonts CSS
       // 'unsafe-inline' required: Buying Buddy widget injects inline styles at runtime
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://s3.amazonaws.com https://d2olf7uq5h0r9a.cloudfront.net/widget-themes/",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://s3.amazonaws.com https://d2olf7uq5h0r9a.cloudfront.net/widget-themes/ https://d2w6u17ngtanmy.cloudfront.net https://basemap.mbb2.com",
       // Self + Google Fonts files + Buying Buddy widget fonts (s3.amazonaws.com, d2w6u17ngtanmy CloudFront)
       "font-src 'self' https://fonts.gstatic.com https://s3.amazonaws.com https://d2w6u17ngtanmy.cloudfront.net",
       // Self + CDN-hosted images (favicon, og:image) + Buying Buddy listing images
-      "img-src 'self' data: https://d2xsxph8kpxj0f.cloudfront.net https://d2w6u17ngtanmy.cloudfront.net https://www.mbb2.com https://photos.sparkplatform.com https://cdn.photos.sparkplatform.com https://*.sparkplatform.com https://*.amazonaws.com https://*.cartocdn.com https://d2jdjs2y9vy4n2.cloudfront.net",
+      "img-src 'self' data: https://d2xsxph8kpxj0f.cloudfront.net https://d2w6u17ngtanmy.cloudfront.net https://www.mbb2.com https://photos.sparkplatform.com https://cdn.photos.sparkplatform.com https://*.sparkplatform.com https://*.amazonaws.com https://*.cartocdn.com https://d2jdjs2y9vy4n2.cloudfront.net https://dngu9c9cm21ua.cloudfront.net https://basemap.mbb2.com https://www.leadsandcontacts.com https://s3.amazonaws.com/bluefiregroup/ https://s3.amazonaws.com/lacstorage.leadsandcontacts.com/ https://s3.us-east-1.amazonaws.com/lacstorage.leadsandcontacts.com/",
       // Self + tRPC/API calls + Buying Buddy data endpoints
-      "connect-src 'self' https://www.mbb2.com https://d2w6u17ngtanmy.cloudfront.net",
+      "connect-src 'self' https://www.mbb2.com https://d2w6u17ngtanmy.cloudfront.net https://basemap.mbb2.com",
+      // Account-specific Buying Buddy map worker requirement (not arbitrary worker hosts).
+      "worker-src 'self' blob:",
+      // Vendor-listed optional frame hosts remain held pending integration/privacy review.
       // Direct embedded forms remain held; use the reviewed website intake.
       "frame-src 'none'",
       // Prevent this page from being framed by other origins
