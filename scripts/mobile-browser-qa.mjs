@@ -185,6 +185,22 @@ try {
   assert.equal(intakeRequests,beforeWorksheet);
   assert.ok(await ev("document.querySelector('#worksheet-needs').value==='Synthetic worksheet answer'"));
   console.log("PASS local-only worksheet editing without CRM or survey embed");
+  await size(390,844);
+  await goto("/buying-a-home-colorado/#property-search");
+  await waitFor("!!document.querySelector('[data-idx-search] bb-widget[data-type=SearchForm]')","public buyer IDX search");
+  assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth+1"));
+  assert.ok(await visible('[data-idx-search]'));
+  assert.ok(await ev("!!document.querySelector('#property-search a[href=\"#contact-rob\"]')"));
+  assert.ok(await ev("!!document.querySelector('bb-widget[data-type=Disclaimer]')"));
+  console.log("PASS public search entry and buyer-help fallback with provider blocked");
+  for(const path of ["/listing-results","/listing-details"]) {
+    await send("Page.navigate",{url:base+path});
+    await waitFor("document.readyState==='complete' && !!document.querySelector('nav[aria-label=\"Property search navigation\"]')","standalone IDX foundation");
+    assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth+1"));
+    assert.equal(await ev("document.querySelectorAll('bb-widget').length"),2);
+    assert.ok(await ev("!!document.querySelector('nav a[href=\"/buying-a-home-colorado/#contact-rob\"]')"));
+    console.log("PASS mobile foundation shell and safe navigation",path);
+  }
   for (const [slug,tier,feature,excluded,width,height] of [
     ["myrock-agent","growth","idxSearch","referral",390,844],
     ["alternate-brand","starter","referral","idxSearch",1440,900]

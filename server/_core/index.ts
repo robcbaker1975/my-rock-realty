@@ -83,7 +83,7 @@ async function startServer() {
   // This is an intentionally unlisted public-by-link recruiting page, not a private login.
   // Apply before SPA fallback, including non-JavaScript crawlers.
   app.use((req,res,next)=>{
-    if (/^\/for-colorado-agents\/?$/i.test(req.path)) res.setHeader("X-Robots-Tag","noindex, nofollow, noarchive");
+    if (/^\/(for-colorado-agents|idx-test|listing-results|listing-details)\/?$/i.test(req.path)) res.setHeader("X-Robots-Tag","noindex, nofollow, noarchive");
     next();
   });
 

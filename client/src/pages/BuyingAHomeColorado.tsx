@@ -10,6 +10,7 @@ import SeoHead from "@/components/seo/SeoHead";
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import Navbar from "@/components/Navbar";
 import ClientInquiryForm from "@/components/ClientInquiryForm";
+import BuyingBuddyWidget from "@/components/BuyingBuddyWidget";
 
 const CHARCOAL = "#292524";
 const DEEP_CHARCOAL = "#1a1714";
@@ -95,13 +96,29 @@ export default function BuyingAHomeColorado() {
           </div>
           <div className="mt-6">
             <a
-              href="/listing-results"
+              href="#property-search"
               className="text-base font-medium underline underline-offset-4 transition-opacity hover:opacity-80"
               style={{ color: "rgba(255,255,255,0.6)" }}
             >
               Search Homes
             </a>
           </div>
+        </div>
+      </section>
+
+      {/* Full search entry point; the vendor retains its MLS disclosure and data handling. */}
+      <section id="property-search" className="scroll-mt-24 py-12 sm:py-16 bg-cream">
+        <div className="container max-w-6xl">
+          <h2 className="font-display text-3xl font-bold text-charcoal mb-3">Search Colorado homes</h2>
+          <p className="text-charcoal/75 mb-6">Choose your area, price range and property preferences to explore listings available through our IDX provider.</p>
+          <div className="bg-white rounded-xl border border-charcoal/10 p-3 sm:p-5 min-w-0" data-idx-search>
+            <BuyingBuddyWidget type="SearchForm" />
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 mt-5 text-sm">
+            <a href="/listing-results" className="text-charcoal underline underline-offset-4 font-semibold">Browse listing results</a>
+            <a href="#contact-rob" className="text-charcoal underline underline-offset-4 font-semibold">Need help finding a home?</a>
+          </div>
+          <p className="text-sm text-charcoal/65 mt-3">If the search or map is unavailable, you can still ask Rob for help. Listings and availability should be verified independently.</p>
         </div>
       </section>
 
@@ -366,7 +383,7 @@ export default function BuyingAHomeColorado() {
               Sign Up for the Workshop
             </a>
             <a
-              href="/listing-results"
+              href="#property-search"
               className="inline-block px-7 py-4 font-semibold text-base rounded-sm border transition-opacity hover:opacity-90"
               style={{ borderColor: CHARCOAL, color: CHARCOAL, fontFamily: "Outfit, sans-serif" }}
             >
@@ -407,7 +424,7 @@ export default function BuyingAHomeColorado() {
               Sign Up for the Workshop
             </a>
             <a
-              href="/listing-results"
+              href="#property-search"
               className="inline-block px-7 py-4 font-semibold text-base rounded-sm border transition-opacity hover:opacity-90"
               style={{ borderColor: "rgba(255,255,255,0.4)", color: "rgba(255,255,255,0.7)", fontFamily: "Outfit, sans-serif" }}
             >

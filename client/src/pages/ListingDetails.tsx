@@ -34,6 +34,11 @@ export default function ListingDetails() {
 
   return (
     <div style={{ fontFamily: "sans-serif", maxWidth: 1100, margin: "40px auto", padding: "0 20px", width: "100%", boxSizing: "border-box", overflowX: "hidden", backgroundColor: "#faf7f4" }}>
+      <nav className="flex flex-wrap items-center gap-4 py-3" aria-label="Property search navigation">
+        <a href="/" className="min-h-11 inline-flex items-center underline">My Rock Realty</a>
+        <a href="/buying-a-home-colorado/#property-search" className="min-h-11 inline-flex items-center underline">Start a new search</a>
+        <a href="/buying-a-home-colorado/#contact-rob" className="min-h-11 inline-flex items-center underline">Ask Rob for help</a>
+      </nav>
       {/* SearchDetails foundation widget — rendered via React-safe imperative wrapper */}
       <BuyingBuddyWidget type="SearchDetails" />
 

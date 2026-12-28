@@ -332,7 +332,7 @@ const FOOTER_EXCLUDED_PATHS = ["/idx-test", "/listing-results", "/listing-detail
 
 function AppLayout() {
   const [location] = useLocation();
-  const showFooter = !FOOTER_EXCLUDED_PATHS.some((p) => location === p || location.startsWith(p + "?"));
+  const showFooter = !FOOTER_EXCLUDED_PATHS.some((p) => location === p || location === p + "/" || location.startsWith(p + "?"));
   return (
     <>
       <Router />

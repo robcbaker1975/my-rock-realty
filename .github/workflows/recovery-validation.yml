@@ -224,8 +224,13 @@ jobs:
               assert ('data-type="' + widget + '"').encode() in body and b'data-type="Disclaimer"' in body, path
               assert b'noindex, nofollow' in body and b'my-buying-buddy.5.0.js.gz' in body, path
               assert b'/media/favicon.png' in body and b'favicon_e95ac291.png' not in body
+              assert b'/buying-a-home-colorado/#property-search' in body and b'/buying-a-home-colorado/#contact-rob' in body
               assert path not in {urlsplit(u).path.rstrip('/') for u in urls}
-          print('PASS 2 standalone IDX route/widget foundations; vendor execution not tested')
+          print('PASS 2 standalone IDX route/widget foundations with search and inquiry navigation; vendor execution not tested')
+          status, kind, buyer_search = request('/buying-a-home-colorado/')
+          assert status == 200 and b'id="property-search"' in buyer_search and b'href="#contact-rob"' in buyer_search
+          status, kind, home_idx_body = request('/')
+          assert status == 200 and b'/buying-a-home-colorado/#property-search' in home_idx_body
           for path, variant in [('/buying-a-home-colorado/', 'buyer'), ('/selling-a-home-in-colorado/', 'seller')]:
               status, kind, body = request(path)
               assert status == 200 and ('data-inquiry-form="' + variant + '"').encode() in body, path

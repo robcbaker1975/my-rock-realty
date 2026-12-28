@@ -53,6 +53,9 @@ export default function BuyersSection() {
             Help Me Buy Smarter
             <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
           </a>
+          <a href="/buying-a-home-colorado/#property-search" className="inline-flex items-center gap-2.5 ml-0 sm:ml-7 mt-4 sm:mt-0 px-0 py-1 text-charcoal font-semibold text-base border-b-2 border-gold hover:text-gold-dark">
+            Search Colorado Homes <ArrowRight size={18} aria-hidden="true" />
+          </a>
         </motion.div>
       </div>
     </section>
