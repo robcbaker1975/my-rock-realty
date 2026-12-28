@@ -1,0 +1,67 @@
+name: Isolated website recovery validation
+on:
+  push:
+    branches:
+      - recovery/lead-delivery-20261227
+    paths:
+      - '.github/workflows/recovery-validation.yml'
+      - 'server/**'
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Fetch exact public source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init .
+          git fetch --depth=1 https://github.com/robcbaker1975/my-rock-realty.git "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install pinned dependencies without lifecycle scripts
+        id: install
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          npm install --global pnpm@10.4.1 --ignore-scripts
+          pnpm --version
+          pnpm install --frozen-lockfile --ignore-scripts
+      - name: Run only mocked contact delivery regressions
+        if: always() && steps.install.outcome == 'success'
+        shell: bash
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm exec vitest run server/contact.delivery.test.ts server/ghl.delivery.test.ts server/contact.test.ts
+      - name: Type check
+        if: always() && steps.install.outcome == 'success'
+        shell: bash
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm check
+      - name: Build without Manus or production environment
+        id: build
+        if: always() && steps.install.outcome == 'success'
+        shell: bash
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm build
+      - name: Local-only HTTP smoke checks
+        if: always() && steps.build.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          env -i PATH="$PATH" HOME="$HOME" NODE_ENV=production PORT=18641 node dist/index.js > /tmp/myrock-qa-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent --max-time 3 http://127.0.0.1:18641/ -o /tmp/myrock-home.html; then break; fi
+            sleep 1
+          done
+          test -s /tmp/myrock-home.html
+          for path in /sitemap.xml /denver-homes-for-sale /colorado-home-buying-workshop; do
+            curl --fail --silent --show-error --max-time 10 "http://127.0.0.1:18641$path" -o /tmp/myrock-response
+            test -s /tmp/myrock-response
+            echo "PASS $path"
+          done
+          echo "PASS homepage. No forms submitted or provider credentials supplied."
