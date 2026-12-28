@@ -2,8 +2,8 @@
  * LeadForm.tsx
  * Reusable on-site lead capture form for myrockhomes.com.
  *
- * Supports 9 form variants via the `variant` prop:
- *   buyer | seller | relocation | pcs | rental | workshop | referral | coaching | agent
+ * Supports 10 form variants via the `variant` prop:
+ *   buyer | seller | relocation | pcs | rental | pcsTour | workshop | referral | coaching | agent
  *
  * All variants share:
  * - One shared submission path (trpc.contact.submit)
@@ -54,6 +54,8 @@ interface LeadFormProps {
    * Switches title, subtitle, and label text to cream-toned colors for readability.
    */
   dark?: boolean;
+  tourPackage?: string;
+  onTourPackageChange?: (value: string) => void;
 }
 
 /** Collect UTM params and referrer from the current browser context */
@@ -64,6 +66,8 @@ export default function LeadForm({
   subtitleOverride,
   className = "",
   dark = false,
+  tourPackage = "",
+  onTourPackageChange,
 }: LeadFormProps) {
   const config = FORM_VARIANTS[variant];
   const formId = useId();
@@ -74,6 +78,10 @@ export default function LeadForm({
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
+  const [tourArea, setTourArea] = useState("");
+  const [tourTimeframe, setTourTimeframe] = useState("");
+  const [tourMode, setTourMode] = useState("");
+  const isTour = variant === "rental" || variant === "pcsTour";
   // Buyer
   const [propertyType, setPropertyType] = useState("");
   const [moveDirection, setMoveDirection] = useState("");
@@ -126,6 +134,12 @@ export default function LeadForm({
 
     // Build interests array from variant-specific fields
     const interests: string[] = [];
+    if (isTour) {
+      if (tourArea.trim()) interests.push(`Preferred area (self-reported): ${tourArea.trim()}`);
+      if (tourTimeframe.trim()) interests.push(`Housing timeframe (self-reported): ${tourTimeframe.trim()}`);
+      if (tourMode) interests.push(`Requested tour format (subject to availability): ${tourMode}`);
+      if (tourPackage) interests.push(`Requested package (not booked): ${tourPackage}`);
+    }
     if (propertyType) interests.push(`Property Type: ${propertyType}`);
     if (variant === "relocation") {
       if (moveDirection) interests.push(`Move direction (self-reported): ${moveDirection}`);
@@ -232,6 +246,34 @@ export default function LeadForm({
             autoComplete="tel"
           />
         </div>
+      )}
+
+      {isTour && (
+        <>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${formId}-tour-area`}>Preferred City / Area</Label>
+            <Input id={`${formId}-tour-area`} maxLength={200} value={tourArea} onChange={e => setTourArea(e.target.value)} placeholder="e.g. Denver, Colorado Springs" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${formId}-tour-timeframe`}>Housing Timeframe</Label>
+            <Input id={`${formId}-tour-timeframe`} maxLength={200} value={tourTimeframe} onChange={e => setTourTimeframe(e.target.value)} placeholder="e.g. Within 30 days" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${formId}-tour-mode`}>Preferred Tour Format</Label>
+            <select id={`${formId}-tour-mode`} className="min-h-12 rounded-md border border-input bg-white px-3 text-base text-charcoal" value={tourMode} onChange={e => setTourMode(e.target.value)}>
+              <option value="">Not sure yet</option>
+              <option>In person</option><option>Virtual or recorded</option><option>Either</option>
+            </select>
+          </div>
+          {onTourPackageChange && <div className="flex flex-col gap-1">
+            <Label htmlFor={`${formId}-tour-package`}>Package of Interest</Label>
+            <select id={`${formId}-tour-package`} className="min-h-12 rounded-md border border-input bg-white px-3 text-base text-charcoal" value={tourPackage} onChange={e => onTourPackageChange(e.target.value)}>
+              <option value="">Help me choose</option>
+              <option>1 Showing Day</option><option>2 Showing Days</option><option>3 Showing Days</option>
+            </select>
+          </div>}
+          <p className={`text-sm ${dark ? "text-cream/80" : "text-charcoal/70"}`}>No payment or booking is made by submitting. Please do not include financial, military orders, screening or identity documents.</p>
+        </>
       )}
 
       {/* Civilian relocation: optional, self-reported planning details */}

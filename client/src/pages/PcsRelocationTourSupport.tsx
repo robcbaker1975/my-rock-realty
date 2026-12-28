@@ -6,8 +6,7 @@
  * Typography: Outfit (display) + Libre Franklin (body)
  */
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
-import { collectLeadMetadata } from "@/lib/leadMetadata";
+import ClientInquiryForm from "@/components/ClientInquiryForm";
 import SeoHead from "@/components/seo/SeoHead";
 import Navbar from "@/components/Navbar";
 import { buildFAQPageSchema } from "@/lib/seo/schema";
@@ -219,38 +218,7 @@ function FaqItem({ question, answer, isOpen, onToggle }: {
 export default function PcsRelocationTourSupport() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
-  /* ─── Inquiry Form State ─── */
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    preferredArea: "",
-    timeframe: "",
-    message: "",
-  });
-  const [formSubmitted, setFormSubmitted] = useState(false);
-
-  const inquiryMutation = trpc.contact.submit.useMutation({
-    onSuccess: () => setFormSubmitted(true),
-  });
-
-  const handleInquirySubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.name || !formData.email) return;
-    inquiryMutation.mutate({
-      ...collectLeadMetadata(),
-      name: formData.name,
-      email: formData.email,
-      phone: formData.phone || undefined,
-      form_type: "PCS Tour Support Inquiry",
-      message: [
-        formData.preferredArea ? `Preferred Area: ${formData.preferredArea}` : "",
-        formData.timeframe ? `Timeframe: ${formData.timeframe}` : "",
-        formData.message ? `Notes: ${formData.message}` : "",
-      ].filter(Boolean).join("\n"),
-      source: "PCS Relocation Tour Support Page",
-    });
-  };
+  const [tourPackage, setTourPackage] = useState("");
 
   return (
     <div className="min-h-screen bg-cream" style={{ fontFamily: "'Libre Franklin', sans-serif" }}>
@@ -303,7 +271,7 @@ export default function PcsRelocationTourSupport() {
             </p>
             <div className="flex flex-col sm:flex-row gap-4">
               <a
-                href="mailto:rob@myrockhomes.com?subject=PCS%20Relocation%20Tour%20Support%20Inquiry"
+                href="#tour-inquiry"
                 className="inline-flex items-center gap-2 bg-gold hover:bg-gold-dark text-charcoal font-semibold px-8 py-4 rounded transition-colors"
                 style={{ fontFamily: "'Outfit', sans-serif" }}
               >
@@ -585,7 +553,9 @@ export default function PcsRelocationTourSupport() {
                   {pkg.description}
                 </p>
                 <a
-                  href="mailto:rob@myrockhomes.com?subject=PCS%20Relocation%20Tour%20Support%20Inquiry"
+                  href="#tour-inquiry"
+                  onClick={() => setTourPackage(pkg.name)}
+                  data-tour-package={pkg.name}
                   className={`inline-flex items-center gap-2 font-semibold px-6 py-3 rounded transition-colors text-sm ${
                     pkg.recommended
                       ? "bg-gold hover:bg-gold-dark text-charcoal"
@@ -628,7 +598,7 @@ export default function PcsRelocationTourSupport() {
       </section>
 
       {/* ─── Inquiry Form ─── */}
-      <section className="py-16 sm:py-20 bg-cream border-t border-cream-dark/30">
+      <section id="tour-inquiry" className="scroll-mt-24 py-16 sm:py-20 bg-cream border-t border-cream-dark/30">
         <div className="container">
           <div className="max-w-2xl mx-auto">
             <div className="text-center mb-10">
@@ -643,123 +613,9 @@ export default function PcsRelocationTourSupport() {
               </p>
             </div>
 
-            {formSubmitted ? (
-              <div className="bg-charcoal rounded-lg p-10 text-center">
-                <CheckCircle className="w-10 h-10 text-gold mx-auto mb-4" />
-                <h3
-                  className="text-xl font-bold text-cream mb-2"
-                  style={{ fontFamily: "'Outfit', sans-serif" }}
-                >
-                  Request Received
-                </h3>
-                <p className="text-cream/70 text-[14px]">
-                  Rob will be in touch shortly to confirm availability and next steps.
-                </p>
-              </div>
-            ) : (
-              <form
-                onSubmit={handleInquirySubmit}
-                className="bg-white rounded-lg border border-cream-dark/40 p-8 sm:p-10 space-y-5"
-              >
-                <div className="grid sm:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block text-charcoal/70 text-sm mb-1.5" style={{ fontFamily: "'Outfit', sans-serif" }}>
-                      Full Name <span className="text-gold">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Your full name"
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="w-full px-4 py-3 rounded border border-cream-dark/50 bg-cream/50 text-charcoal text-[14px] placeholder:text-charcoal/35 focus:outline-none focus:border-gold/60 transition-colors"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-charcoal/70 text-sm mb-1.5" style={{ fontFamily: "'Outfit', sans-serif" }}>
-                      Email <span className="text-gold">*</span>
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      placeholder="you@email.com"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className="w-full px-4 py-3 rounded border border-cream-dark/50 bg-cream/50 text-charcoal text-[14px] placeholder:text-charcoal/35 focus:outline-none focus:border-gold/60 transition-colors"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block text-charcoal/70 text-sm mb-1.5" style={{ fontFamily: "'Outfit', sans-serif" }}>
-                      Phone
-                    </label>
-                    <input
-                      type="tel"
-                      placeholder="(555) 123-4567"
-                      value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      className="w-full px-4 py-3 rounded border border-cream-dark/50 bg-cream/50 text-charcoal text-[14px] placeholder:text-charcoal/35 focus:outline-none focus:border-gold/60 transition-colors"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-charcoal/70 text-sm mb-1.5" style={{ fontFamily: "'Outfit', sans-serif" }}>
-                      Preferred Area / City
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Colorado Springs, Denver"
-                      value={formData.preferredArea}
-                      onChange={(e) => setFormData({ ...formData, preferredArea: e.target.value })}
-                      className="w-full px-4 py-3 rounded border border-cream-dark/50 bg-cream/50 text-charcoal text-[14px] placeholder:text-charcoal/35 focus:outline-none focus:border-gold/60 transition-colors"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-charcoal/70 text-sm mb-1.5" style={{ fontFamily: "'Outfit', sans-serif" }}>
-                    Timeframe
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. PCS in June 2025, need housing by May"
-                    value={formData.timeframe}
-                    onChange={(e) => setFormData({ ...formData, timeframe: e.target.value })}
-                    className="w-full px-4 py-3 rounded border border-cream-dark/50 bg-cream/50 text-charcoal text-[14px] placeholder:text-charcoal/35 focus:outline-none focus:border-gold/60 transition-colors"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-charcoal/70 text-sm mb-1.5" style={{ fontFamily: "'Outfit', sans-serif" }}>
-                    Brief Notes
-                  </label>
-                  <textarea
-                    rows={4}
-                    placeholder="Tell Rob about your situation, priorities, or questions..."
-                    value={formData.message}
-                    onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                    className="w-full px-4 py-3 rounded border border-cream-dark/50 bg-cream/50 text-charcoal text-[14px] placeholder:text-charcoal/35 focus:outline-none focus:border-gold/60 transition-colors resize-none"
-                  />
-                </div>
-
-                {inquiryMutation.isError && (
-                  <p className="text-red-600 text-[13px]">
-                    Something went wrong. Please try again or email rob@myrockhomes.com directly.
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={inquiryMutation.isPending}
-                  className="inline-flex items-center gap-2 bg-gold hover:bg-gold-dark disabled:opacity-60 text-charcoal font-semibold px-8 py-4 rounded transition-colors"
-                  style={{ fontFamily: "'Outfit', sans-serif" }}
-                >
-                  {inquiryMutation.isPending ? "Sending..." : "Request Tour Support"}
-                  {!inquiryMutation.isPending && <ArrowRight className="w-4 h-4" />}
-                </button>
-              </form>
-            )}
+            <div className="bg-charcoal rounded-lg p-4 sm:p-8">
+              <ClientInquiryForm variant="pcsTour" source="PCS Relocation Tour Support Page" title="PCS Tour Support Inquiry" tourPackage={tourPackage} onTourPackageChange={setTourPackage} />
+            </div>
           </div>
         </div>
       </section>
@@ -892,7 +748,7 @@ export default function PcsRelocationTourSupport() {
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <a
-                href="mailto:rob@myrockhomes.com?subject=PCS%20Relocation%20Tour%20Support%20Inquiry"
+                href="#tour-inquiry"
                 className="inline-flex items-center gap-2 bg-gold hover:bg-gold-dark text-charcoal font-semibold px-8 py-4 rounded transition-colors"
                 style={{ fontFamily: "'Outfit', sans-serif" }}
               >

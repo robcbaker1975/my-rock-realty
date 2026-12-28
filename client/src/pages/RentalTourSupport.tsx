@@ -8,7 +8,7 @@
 import { useState } from "react";
 import SeoHead from "@/components/seo/SeoHead";
 import Navbar from "@/components/Navbar";
-import LeadForm from "@/components/LeadForm";
+import ClientInquiryForm from "@/components/ClientInquiryForm";
 import { buildFAQPageSchema } from "@/lib/seo/schema";
 import { motion } from "framer-motion";
 import {
@@ -213,6 +213,7 @@ function FaqItem({ question, answer, isOpen, onToggle }: {
 
 export default function RentalTourSupport() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [tourPackage, setTourPackage] = useState("");
 
   return (
     <div className="min-h-screen bg-cream" style={{ fontFamily: "'Libre Franklin', sans-serif" }}>
@@ -262,7 +263,7 @@ export default function RentalTourSupport() {
             </p>
             <div className="flex flex-col sm:flex-row gap-4">
               <a
-                href="mailto:rob@myrockhomes.com?subject=Rental%20Tour%20Support%20Inquiry"
+                href="#contact-rob"
                 className="inline-flex items-center gap-2 bg-gold hover:bg-gold-dark text-charcoal font-semibold px-8 py-4 rounded transition-colors"
                 style={{ fontFamily: "'Outfit', sans-serif" }}
               >
@@ -491,7 +492,7 @@ export default function RentalTourSupport() {
                     style={{ fontFamily: "'Outfit', sans-serif" }}
                   >
                     <Star className="w-3 h-3" />
-                    Most Popular
+                    Flexible Search
                   </div>
                 )}
                 <h3
@@ -521,7 +522,9 @@ export default function RentalTourSupport() {
                   {pkg.description}
                 </p>
                 <a
-                  href="mailto:rob@myrockhomes.com?subject=Rental%20Tour%20Support%20Inquiry"
+                  href="#contact-rob"
+                  onClick={() => setTourPackage(pkg.name)}
+                  data-tour-package={pkg.name}
                   className={`inline-flex items-center gap-2 font-semibold px-6 py-3 rounded transition-colors text-sm ${
                     pkg.recommended
                       ? "bg-gold hover:bg-gold-dark text-charcoal"
@@ -674,12 +677,14 @@ export default function RentalTourSupport() {
       </section>
 
       {/* ─── Contact Form ─── */}
-      <section id="contact-rob" className="py-12 sm:py-20 bg-charcoal">
+      <section id="contact-rob" className="scroll-mt-24 py-12 sm:py-20 bg-charcoal">
         <div className="container max-w-4xl">
-          <LeadForm
+          <ClientInquiryForm
             variant="rental"
             source="Rental Tour Support"
-            dark
+            title="Rental Tour Support Inquiry"
+            tourPackage={tourPackage}
+            onTourPackageChange={setTourPackage}
           />
           <div className="mt-8 pt-8 border-t border-charcoal-light/20">
             <p className="text-cream/70 text-sm mb-4">To reach out to Rob directly:</p>

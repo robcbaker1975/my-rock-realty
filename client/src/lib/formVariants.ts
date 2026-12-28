@@ -1,6 +1,6 @@
 /**
  * formVariants.ts
- * Defines the 9 supported form variants for myrockhomes.com.
+ * Defines the 10 supported form variants for myrockhomes.com.
  * Each variant specifies which visible fields to show, the form title/subtitle,
  * and the form_type value used for routing and attribution.
  *
@@ -14,6 +14,7 @@ export type FormVariant =
   | "seller"
   | "pcs"
   | "rental"
+  | "pcsTour"
   | "workshop"
   | "referral"
   | "coaching"
@@ -162,10 +163,35 @@ export const FORM_VARIANTS: Record<FormVariant, FormVariantConfig> = {
   rental: {
     form_type: "Rental Tour Intake",
     title: "Rental Tour Support Inquiry",
-    subtitle: "Let's discuss your rental search and find the right package for you.",
+    subtitle: "Tell us where and when you need housing. This is an inquiry only, not a booking or payment.",
     submitLabel: "Send My Inquiry",
-    successMessage: "Thank you! Rob will be in touch with you shortly.",
-    smsConsent: { transactional: true, marketing: true },
+    successMessage: "Inquiry received. Availability, scope and fees will be confirmed separately.",
+    smsConsent: { transactional: true, marketing: false },
+    fields: {
+      phone: true,
+      propertyType: false,
+      propertyAddress: false,
+      sellingTimeline: false,
+      branch: false,
+      baseDutyStation: false,
+      pcsTimeline: false,
+      workshopInterest: false,
+      referralNeed: false,
+      referralMarket: false,
+      experienceLevel: false,
+      coachingInterest: false,
+      marketsOfInterest: false,
+      message: true,
+    },
+  },
+
+  pcsTour: {
+    form_type: "PCS Tour Support Inquiry",
+    title: "PCS Tour Support Inquiry",
+    subtitle: "Tell us where and when you need housing for your relocation. This is an inquiry only, not a booking or payment.",
+    submitLabel: "Send My Inquiry",
+    successMessage: "Inquiry received. Availability, scope and fees will be confirmed separately.",
+    smsConsent: { transactional: true, marketing: false },
     fields: {
       phone: true,
       propertyType: false,

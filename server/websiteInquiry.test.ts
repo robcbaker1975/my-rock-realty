@@ -18,6 +18,17 @@ describe("website manual-review inquiry routing contract", () => {
     expect(v.smsConsent.marketing).toBe(false);
     expect(formatLeadEvidence({name:"Synthetic",email:"qa@example.invalid",form_type:v.form_type, interests:["Move direction (self-reported): Outside Colorado","Destination (self-reported): Tulsa, OK"]})).toContain("manual review only");
   });
+  it.each([["rental","rental_tour"],["pcsTour","military_tour"]] as const)("routes %s as inquiry only", (variant,category) => {
+    const v=FORM_VARIANTS[variant];
+    expect(classifyWebsiteInquiry(v.form_type)).toBe(category);
+    expect(v.smsConsent.marketing).toBe(false);
+    expect(v.successMessage).toContain("confirmed separately");
+    const note=formatLeadEvidence({name:"Synthetic",email:"qa@example.invalid",form_type:v.form_type,interests:["Requested package (not booked): 2 Showing Days","Preferred area (self-reported): Denver"]});
+    expect(note).toContain("Inquiry category (reported): "+category);
+    expect(note).toContain("Requested package (not booked): 2 Showing Days");
+    expect(note).toContain("manual review only");
+    expect(note).toContain("Marketing SMS: Not collected");
+  });
   it("does not upgrade an unknown explicit type from a conflicting alias", () => {
     expect(classifyWebsiteInquiry("force send","selling")).toBe("unknown_review");
   });

@@ -19,7 +19,7 @@ try {
   const tab=await until(async()=> (await (await fetch("http://127.0.0.1:9229/json/list")).json()).find(t=>t.type==="page"), "Chrome page");
   ws=new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise((resolve,reject)=>{ws.addEventListener("open",resolve,{once:true});ws.addEventListener("error",reject,{once:true});});
-  const pending=new Map();let id=0, intakeRequests=0, blocked=0, mockSuccess=false;
+  const pending=new Map();let id=0, intakeRequests=0, blocked=0, mockSuccess=false, lastIntakeBody="";
   function send(method,params={}) {
     return new Promise((resolve,reject)=>{
       const n=++id; pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));
@@ -33,6 +33,7 @@ try {
       if(!request.url.startsWith(base+"/")) { blocked++;void send("Fetch.failRequest",{requestId,errorReason:"BlockedByClient"});return; }
       if(request.url.includes("/api/trpc/contact.submit")) {
         intakeRequests++;
+        lastIntakeBody=request.postData||"";
         if(mockSuccess) {
           const result={result:{data:{json:{success:true}}}};
           const payload=request.url.includes("batch=1")?[result]:result;
@@ -115,6 +116,28 @@ try {
     assert.deepEqual(meta.og,meta.canonical);
     assert.equal(meta.description,1);assert.equal(meta.robots,1);assert.ok(meta.form);
     console.log("PASS hydrated geographic canonical and buyer form",path);
+  }
+  for (const [path,variant,type] of [
+    ["/rental-tour-support/","rental","Rental Tour Intake"],
+    ["/military-relocation/pcs-relocation-tour-support/","pcsTour","PCS Tour Support Inquiry"]
+  ]) {
+    await size(390,844);await goto(path);
+    const f='[data-inquiry-form="'+variant+'"] form';
+    await waitFor("!!document.querySelector("+JSON.stringify(f)+")","tour inquiry");
+    await click('[data-tour-package="2 Showing Days"]');
+    await waitFor("document.querySelector('select[id$=tour-package]').value==='2 Showing Days'","selected package");
+    assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth+1"));
+    assert.equal(await ev("document.querySelectorAll("+JSON.stringify(f+" input[type=checkbox]")+").length"),1);
+    await fill(f+" input[type=text]","Synthetic Tour");
+    await fill(f+" input[type=email]","qa@example.invalid");
+    await fill(f+" input[id$=tour-area]","Synthetic Denver");
+    await fill(f+" input[id$=tour-timeframe]","30 days");
+    const before=intakeRequests;mockSuccess=true;
+    await ev("(()=>{const f=document.querySelector("+JSON.stringify(f)+");f.requestSubmit();f.requestSubmit();})()");
+    await waitFor("!!document.querySelector('[data-inquiry-form] [role=status]')","mock confirmed tour receipt");
+    assert.equal(intakeRequests-before,1);
+    assert.ok(lastIntakeBody.includes(type)&&lastIntakeBody.includes("Requested package (not booked): 2 Showing Days")&&lastIntakeBody.includes("Synthetic Denver"),lastIntakeBody);
+    console.log("PASS",path,"package selection, attribution, mobile and duplicate-safe synthetic inquiry");
   }
   for (const [slug,tier,feature,excluded,width,height] of [
     ["myrock-agent","growth","idxSearch","referral",390,844],
