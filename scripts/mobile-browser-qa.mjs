@@ -224,6 +224,19 @@ try {
     assert.equal(intakeRequests,before);
     console.log("PASS agent template",slug,tier,width,"responsive branding, feature isolation, offline inquiry");
   }
+  for(const [width,height] of [[320,640],[390,844],[1440,900]]) {
+    await size(width,height,width<800);
+    const before=intakeRequests, blockedBefore=blocked;
+    await send("Page.navigate",{url:base+"/__portal-preview"});
+    await waitFor("location.pathname==='/__portal-preview' && !!document.querySelector('[data-agent-portal]') && document.readyState==='complete'","isolated portal preview");
+    assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth+1"));
+    assert.equal(await ev("document.querySelectorAll('form,script,iframe,input,a').length"),0);
+    assert.ok(await ev("document.querySelector('[role=status]').textContent.includes('not connected')"));
+    assert.ok(await ev("document.querySelector('meta[name=robots]').content.includes('noindex')"));
+    assert.equal(intakeRequests,before);
+    assert.equal(blocked,blockedBefore);
+    console.log("PASS portal gateway preview",width,"no external requests or sign-in, responsive and disconnected");
+  }
   console.log("PASS local-only browser acceptance; blocked external requests:",blocked);
 } finally {
   ws?.close();proc.kill();await sleep(300);await rm(profile,{recursive:true,force:true}).catch(()=>{});

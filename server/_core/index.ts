@@ -9,6 +9,7 @@ import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { createWebsitePostAdmission } from "./websitePostAdmission";
 import { getPreviewProfile, renderAgentWebsitePreview, PREVIEW_CSP } from "../agentWebsitePreview";
+import { renderAgentPortal, AGENT_PORTAL_CSP } from "../agentPortal";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -113,6 +114,28 @@ async function startServer() {
     res.status(200).type("html").send(renderAgentWebsitePreview(profile));
   });
 
+
+  // Local-only, offline sign-in gateway preview. No real account URL or auth
+  // connection is configured; no portal hostname routing or publication.
+  app.all(/^\/__portal-preview(?:\/.*)?$/, (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
+    res.setHeader("Content-Security-Policy", AGENT_PORTAL_CSP);
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress || "");
+    const localHost = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/.test(req.get("host") || "");
+    const forwarded = Object.keys(req.headers).some(k => k === "forwarded" || k.startsWith("x-forwarded-"));
+    if (process.env.AGENT_PORTAL_PREVIEW !== "1" || !local || !localHost || forwarded ||
+        !/^\/__portal-preview\/?$/.test(req.originalUrl)) {
+      res.status(404).type("text").send("Not found"); return;
+    }
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.setHeader("Allow", "GET, HEAD");
+      res.status(405).type("text").send("Preview cannot accept submissions"); return;
+    }
+    res.status(200).type("html").send(renderAgentPortal());
+  });
 
   const postAdmission=createWebsitePostAdmission();
   // Public tRPC forms need bounded JSON only. No active file-upload route.
