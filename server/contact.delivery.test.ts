@@ -50,7 +50,7 @@ describe("independent contact delivery acknowledgement", () => {
     vi.stubEnv("SMTP_PASS", "synthetic-only");
     vi.mocked(sendToGHL).mockResolvedValue({ status: "success", contactId: "synthetic-contact" });
     sendMail.mockRejectedValue(new Error("mock failure"));
-    expect(await sendContactEmail(data)).toEqual({ success: true });
+    expect(await sendContactEmail(data)).toEqual({ success: true, reconciliationRequired:true });
   });
 
   it("accepts SMTP provider acknowledgement even if CRM throws", async () => {
@@ -58,7 +58,7 @@ describe("independent contact delivery acknowledgement", () => {
     vi.stubEnv("SMTP_PASS", "synthetic-only");
     vi.mocked(sendToGHL).mockRejectedValue(new Error("mock timeout"));
     sendMail.mockResolvedValue({ accepted: ["broker@example.invalid"] });
-    expect(await sendContactEmail(data)).toEqual({ success: true });
+    expect(await sendContactEmail(data)).toEqual({ success: true, reconciliationRequired:true });
   });
 
   it("does not accept an empty SMTP acknowledgement or empty contact ID", async () => {
@@ -80,7 +80,7 @@ describe("independent contact delivery acknowledgement", () => {
     vi.stubEnv("STAGING_DIAG", "true");
     vi.mocked(sendToGHL).mockResolvedValue({ status: "partial", contactId: "qa-contact", reason: "synthetic failure" });
     sendMail.mockResolvedValue({ accepted: ["broker@example.invalid"] });
-    expect(await sendContactEmail({...data, name: "Synthetic\r\nTester", message:"<img src=x>", smsMarketingConsent:false})).toEqual({success:true});
+    expect(await sendContactEmail({...data, name: "Synthetic\r\nTester", message:"<img src=x>", smsMarketingConsent:false})).toEqual({success:true,reconciliationRequired:true});
     const email = sendMail.mock.calls[0][0];
     expect(email.html).toContain("&lt;img src=x&gt;");
     expect(email.html).not.toContain("<img");

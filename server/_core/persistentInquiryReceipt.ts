@@ -1,11 +1,13 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { lstatSync, openSync, closeSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { createRequire } from "node:module";
+// Vite 5 does not recognize the newer built-in; resolve via Node itself.
+const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
 import type { ContactFormData, ContactResult } from "../contact";
 
 type Send = (data: ContactFormData) => Promise<ContactResult>;
-type Receipt = { fingerprint: string; receipt_id: string; status: "pending"|"accepted"|"held" };
+type Receipt = { fingerprint: string; receipt_id: string; status: "pending"|"accepted"|"accepted_review"|"held" };
 const failure = (): ContactResult => ({success:false});
 const DAY = 86400000;
 
@@ -32,7 +34,7 @@ export function createPersistentInquiryReceiptGuard(options: {
   try {
     db.exec("PRAGMA busy_timeout=2000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
     if(initialize) {
-      db.exec("BEGIN IMMEDIATE; CREATE TABLE metadata(key_check TEXT NOT NULL); CREATE TABLE receipts(fingerprint TEXT PRIMARY KEY, receipt_id TEXT NOT NULL UNIQUE, status TEXT NOT NULL CHECK(status IN ('pending','accepted','held')), received_at INTEGER NOT NULL, settled_at INTEGER); CREATE INDEX receipt_time ON receipts(received_at);");
+      db.exec("BEGIN IMMEDIATE; CREATE TABLE metadata(key_check TEXT NOT NULL); CREATE TABLE receipts(fingerprint TEXT PRIMARY KEY, receipt_id TEXT NOT NULL UNIQUE, status TEXT NOT NULL CHECK(status IN ('pending','accepted','accepted_review','held')), received_at INTEGER NOT NULL, settled_at INTEGER); CREATE INDEX receipt_time ON receipts(received_at);");
       db.prepare("INSERT INTO metadata VALUES(?)").run(keyCheck);
       db.exec("COMMIT");
     }
@@ -56,7 +58,7 @@ export function createPersistentInquiryReceiptGuard(options: {
       db.exec("BEGIN IMMEDIATE");
       db.prepare("DELETE FROM receipts WHERE status='accepted' AND settled_at<=?").run(time-acceptedTtlMs);
       const existing=db.prepare("SELECT fingerprint,receipt_id,status FROM receipts WHERE fingerprint=?").get(hash) as Receipt|undefined;
-      if(existing) {db.exec("COMMIT");return {success:existing.status==="accepted"};}
+      if(existing) {db.exec("COMMIT");return {success:existing.status==="accepted" || existing.status==="accepted_review"};}
       const total=Number(db.prepare("SELECT count(*) AS n FROM receipts").get()?.n);
       const recent=Number(db.prepare("SELECT count(*) AS n FROM receipts WHERE received_at>?").get(time-600000)?.n);
       if(!(total<maxEntries && recent<maxRecent)) {db.exec("COMMIT");return failure();}
@@ -65,10 +67,10 @@ export function createPersistentInquiryReceiptGuard(options: {
       db.exec("COMMIT");
     } catch {try {db.exec("ROLLBACK");}catch{} return failure();}
     const task=Promise.resolve().then(()=>send({...data,receiptId,serverReceivedAt:new Date(time).toISOString(),receiptDurability:"persistent"}))
-      .then(r=>r.success===true,()=>false)
-      .then(accepted=>{
+      .then(r=>({accepted:r.success===true,review:r.reconciliationRequired===true}),()=>({accepted:false,review:true}))
+      .then(({accepted,review})=>{
         try {
-          const result=db.prepare("UPDATE receipts SET status=?,settled_at=? WHERE fingerprint=? AND receipt_id=? AND status='pending'").run(accepted?"accepted":"held",now(),hash,receiptId);
+          const result=db.prepare("UPDATE receipts SET status=?,settled_at=? WHERE fingerprint=? AND receipt_id=? AND status='pending'").run(accepted?(review?"accepted_review":"accepted"):"held",now(),hash,receiptId);
           return {success:accepted && Number(result.changes)===1};
         }catch{return failure();}
       }).finally(()=>{inflight.delete(hash);});

@@ -81,5 +81,5 @@ export function prepareAgentSiteReview(input:unknown,context:AgentSiteReviewCont
     if(path && !context.approvedAssets.includes(path)) {reasons.push("asset_approval");break;}
   }
   if(reasons.length) return {status:"held" as const,reasons};
-  return {status:"ready_for_manual_review" as const,profile,features:[...enabledPresentationFeatures(profile)],capabilities:PREVIEW_CAPABILITIES};
+  return {status:"ready_for_manual_review" as const,profile,features:Array.from(enabledPresentationFeatures(profile)),capabilities:PREVIEW_CAPABILITIES};
 }

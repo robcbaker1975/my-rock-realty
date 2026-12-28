@@ -35,6 +35,8 @@ export interface ContactFormData {
 
 export interface ContactResult {
   success: boolean;
+  /** Internal-only: another channel needs reconciliation even when intake was accepted. */
+  reconciliationRequired?: boolean;
   /** Legacy optional shape; never included in public results. */
   _diag?: {
     ghl: GHLDiag;
@@ -127,5 +129,6 @@ export async function sendContactEmail(data: ContactFormData): Promise<ContactRe
 
   const success = ghlAccepted || emailSuccess;
   console.log(`[Contact] Submission outcome: independentChannelAccepted=${success}`);
-  return { success };
+  const reconciliationRequired = ["partial","error","failed"].includes(ghlDiag.status) || (!!smtpUser && !!smtpPass && !!recipientEmails && !emailSuccess);
+  return success && reconciliationRequired ? { success, reconciliationRequired: true } : { success };
 }

@@ -54,6 +54,14 @@ describe("isolated durable website receipt claims",()=>{
     close(g);now+=1000000;const reopened=reopen(options);
     expect(await reopened.deliver(data,send)).toEqual({success:false});expect(send).toHaveBeenCalledOnce();
   });
+  it("retains acknowledged intake with a partial provider write without replay after expiry",async()=>{
+    let now=1000;const {options,g}=setup({now:()=>now,acceptedTtlMs:100});
+    const send=vi.fn(async()=>({success:true,reconciliationRequired:true}));
+    expect(await g.deliver(data,send)).toEqual({success:true});
+    close(g);now+=1000000;const reopened=reopen(options);
+    expect(await reopened.deliver(data,send)).toEqual({success:true});
+    expect(send).toHaveBeenCalledOnce();
+  });
   it("permits distinct intent and expires only accepted receipts",async()=>{
     let now=1000;const {g}=setup({now:()=>now,acceptedTtlMs:100});const send=vi.fn(async()=>({success:true}));
     await g.deliver(data,send);await g.deliver({...data,message:"new intent"},send);
