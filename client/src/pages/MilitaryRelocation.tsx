@@ -11,6 +11,7 @@ import Navbar from "@/components/Navbar";
 import { buildFAQPageSchema } from "@/lib/seo/schema";
 import { motion } from "framer-motion";
 import { trpc } from "@/lib/trpc";
+import { collectLeadMetadata } from "@/lib/leadMetadata";
 import { toast } from "sonner";
 import {
   ArrowRight,
@@ -246,10 +247,12 @@ export default function MilitaryRelocation() {
       return;
     }
     contactMutation.mutate({
+      ...collectLeadMetadata(),
       name: formData.name,
       email: formData.email,
       phone: formData.phone || undefined,
       type: "Military Relocation",
+      form_type: "PCS Relocation",
       interests: ["Military Relocation"],
       source: "Military Relocation",
       message: `[Military Relocation Inquiry]\n\n${formData.message}`,

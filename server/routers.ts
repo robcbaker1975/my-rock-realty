@@ -8,37 +8,37 @@ import { sendContactEmail } from "./contact";
 
 /**
  * contactInputSchema
- * Shared input schema for all 7 lead form variants.
+ * Shared input schema for all website inquiry forms.
  * Visible fields are variant-specific (controlled by the frontend LeadForm component).
  * Hidden attribution fields are always collected and included in the submission payload.
  */
 const contactInputSchema = z.object({
   // Core visible fields
-  name: z.string().min(1, "Name is required"),
-  email: z.string().email("Valid email is required"),
-  phone: z.string().optional(),
+  name: z.string().trim().min(1, "Name is required").max(200),
+  email: z.string().trim().email("Valid email is required").max(254),
+  phone: z.string().trim().max(64).optional(),
 
   // Variant routing
-  type: z.string().optional(),       // Human-readable form type label
-  form_type: z.string().optional(),  // Explicit form type identifier
+  type: z.string().max(300).optional(),       // Human-readable form type label
+  form_type: z.string().max(300).optional(),  // Explicit form type identifier
 
   // Variant-specific visible fields (packed into interests array by frontend)
-  interests: z.array(z.string()).default([]),
+  interests: z.array(z.string().max(1000)).max(30).default([]),
 
   // Message
-  message: z.string().optional(),
+  message: z.string().max(10000).optional(),
 
   // Attribution fields
-  source: z.string().optional(),       // Page name / source label
-  page_url: z.string().optional(),     // Full URL of the page where form was submitted
-  page_title: z.string().optional(),   // Document title of the page
-  utm_source: z.string().optional(),   // UTM source param
-  utm_medium: z.string().optional(),   // UTM medium param
-  utm_campaign: z.string().optional(), // UTM campaign param
-  referrer: z.string().optional(),     // HTTP referrer
-  timestamp: z.string().optional(),    // ISO 8601 submission timestamp
+  source: z.string().max(300).optional(),       // Page name / source label
+  page_url: z.string().max(2048).optional(),     // Full URL of the page where form was submitted
+  page_title: z.string().max(300).optional(),   // Document title of the page
+  utm_source: z.string().max(300).optional(),   // UTM source param
+  utm_medium: z.string().max(300).optional(),   // UTM medium param
+  utm_campaign: z.string().max(300).optional(), // UTM campaign param
+  referrer: z.string().max(2048).optional(),     // HTTP referrer
+  timestamp: z.string().max(300).optional(),    // ISO 8601 submission timestamp
 
-  // SMS consent fields — maps to GHL custom contact checkbox fields
+  // Reported checkbox evidence only; not permission to initiate outreach.
   smsTransactionalConsent: z.boolean().optional(), // MRR Transactional SMS Consent
   smsMarketingConsent: z.boolean().optional(),     // MRR Marketing SMS Consent
 });
@@ -67,7 +67,7 @@ export const appRouter = router({
             message: "We could not confirm receipt. Please contact My Rock Realty directly before resubmitting.",
           });
         }
-        return result;
+        return { success: true };
       }),
   }),
 });

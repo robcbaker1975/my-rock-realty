@@ -214,7 +214,19 @@ jobs:
           print('PASS retired OAuth callback (410), anonymous legacy cookie, denied admin call, public health and no retired identity endpoints in built bundles')
           status, kind, body = request('/sitemap.xml')
           assert status == 200
-          print('No lead submissions, live provider requests or credentials.')
+          for path, widget in [('/listing-results', 'ListingResults'), ('/listing-details', 'SearchDetails')]:
+              status, kind, body = request(path)
+              assert status == 200 and 'text/html' in kind, (path, status, kind)
+              assert ('data-type="' + widget + '"').encode() in body and b'data-type="Disclaimer"' in body, path
+              assert b'noindex, nofollow' in body and b'my-buying-buddy.5.0.js.gz' in body, path
+              assert b'/media/favicon.png' in body and b'favicon_e95ac291.png' not in body
+              assert path not in {urlsplit(u).path.rstrip('/') for u in urls}
+          print('PASS 2 standalone IDX route/widget foundations; vendor execution not tested')
+          status, payload = trpc_request('/api/trpc/contact.submit', 'POST', json.dumps({'json':{'name':'Synthetic QA','email':'qa@example.invalid','interests':[]}}))
+          assert status == 503 and payload['error']['json']['data']['code'] == 'SERVICE_UNAVAILABLE', (status, payload)
+          assert '_diag' not in json.dumps(payload)
+          print('PASS isolated synthetic intake fails closed without delivery credentials')
+          print('No live lead submissions, live provider requests or credentials.')
           assert not response_issues, 'Sitemap HTTP response issues require review'
           assert not issues, 'Sitemap canonical metadata issues require review'
           assert not media_issues, 'Migrated media still references retired hosting'

@@ -7,6 +7,7 @@
  */
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { collectLeadMetadata } from "@/lib/leadMetadata";
 import SeoHead from "@/components/seo/SeoHead";
 import Navbar from "@/components/Navbar";
 import { buildFAQPageSchema } from "@/lib/seo/schema";
@@ -237,6 +238,7 @@ export default function PcsRelocationTourSupport() {
     e.preventDefault();
     if (!formData.name || !formData.email) return;
     inquiryMutation.mutate({
+      ...collectLeadMetadata(),
       name: formData.name,
       email: formData.email,
       phone: formData.phone || undefined,
@@ -247,7 +249,6 @@ export default function PcsRelocationTourSupport() {
         formData.message ? `Notes: ${formData.message}` : "",
       ].filter(Boolean).join("\n"),
       source: "PCS Relocation Tour Support Page",
-      page_url: "https://myrockhomes.com/military-relocation/pcs-relocation-tour-support/",
     });
   };
 

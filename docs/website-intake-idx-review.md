@@ -1,0 +1,10 @@
+# Website intake and IDX review — 2026-12-27
+
+Candidate only; do not deploy until reviewed. No provider calls, records, credentials, fees, or new workflow activation are authorized by this package.
+
+- CRM capture is held by default. Before any activation, verify exact Nexus target location, provider duplicate matching policies, contact and note write scopes, permitted note author, no outbound workflow triggered by intake, and safe reconciliation of uncertain writes. Set GHL_WEBSITE_CAPTURE_APPROVED and GHL_WEBSITE_NOTE_USER_ID only after separate approval; never add secrets to source.
+- The adapter intentionally does not set tags, DND/consent fields, or opportunity/pipeline routes. Contact upsert plus separately acknowledged review note is the success condition. An uncertain result requires reconciliation, not an automatic retry. Existing contact upsert is not proof of deduplication and may update identity fields.
+- Checkbox evidence is reported, not authorization to call/text or proof of DNC clearance. Preserve distinctions between missing, declined, and selected. Review published disclosure and channel-specific permissions before outreach.
+- SMTP is an independent broker-only fallback; verify explicit CONTACT_EMAILS, SMTP account, authorized destinations, delivery and privacy. No hard-coded fallback. SMTP acceptance is not inbox receipt. Public response omits provider identifiers and diagnostics. A durable submission/reconciliation ledger, bot/rate-limit defense, and provider idempotency policy remain release reviews.
+- Buying Buddy routes serve results/details widgets, noindex, and disclaimer. Static verification is not live IDX verification. Before releasing, verify account/license/approved domain, actual interactive search/details, attribution and required MLS disclosures, mobile rendering, provider CSP and lead registration behavior. Do not enter customer data or register a live lead without authorization.
+- Verify exact form taxonomy and mapping with Nexus. Do not enable contact-triggered campaigns or alter Atlas's independent MLS workflow. Use controlled fictional lead and read-only data first, after specific approval.

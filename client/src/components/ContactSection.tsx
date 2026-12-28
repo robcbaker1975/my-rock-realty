@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Send, CheckCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
+import { collectLeadMetadata } from "@/lib/leadMetadata";
 
 /** Maps ContactSection dropdown values to GHL-compatible form_type keys */
 const TYPE_TO_FORM_TYPE: Record<string, string> = {
@@ -62,6 +63,8 @@ export default function ContactSection() {
       return;
     }
     contactMutation.mutate({
+      ...collectLeadMetadata(),
+      source: "Homepage Contact",
       name: formData.name,
       email: formData.email,
       phone: formData.phone || undefined,

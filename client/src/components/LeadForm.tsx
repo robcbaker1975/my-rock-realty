@@ -20,6 +20,7 @@
 
 import { useState, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
+import { collectLeadMetadata } from "@/lib/leadMetadata";
 import { FORM_VARIANTS, type FormVariant } from "@/lib/formVariants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,21 +57,6 @@ interface LeadFormProps {
 }
 
 /** Collect UTM params and referrer from the current browser context */
-function collectMetadata() {
-  if (typeof window === "undefined") {
-    return { page_url: "", page_title: "", utm_source: "", utm_medium: "", utm_campaign: "", referrer: "" };
-  }
-  const params = new URLSearchParams(window.location.search);
-  return {
-    page_url: window.location.href,
-    page_title: document.title,
-    utm_source: params.get("utm_source") || "",
-    utm_medium: params.get("utm_medium") || "",
-    utm_campaign: params.get("utm_campaign") || "",
-    referrer: document.referrer || "",
-  };
-}
-
 export default function LeadForm({
   variant,
   source,
@@ -111,16 +97,11 @@ export default function LeadForm({
 
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [stagingDiag, setStagingDiag] = useState<Record<string, unknown> | null>(null);
 
   const contactMutation = trpc.contact.submit.useMutation({
-    onSuccess: (data) => {
+    onSuccess: () => {
       setSubmitted(true);
       setError(null);
-      // Staging-only: surface _diag field if present (only when STAGING_DIAG=true on server)
-      if (data && typeof data === "object" && "_diag" in data && data._diag) {
-        setStagingDiag(data._diag as Record<string, unknown>);
-      }
     },
     onError: (err) => {
       setError(err.message || "Something went wrong. Please try again.");
@@ -131,7 +112,7 @@ export default function LeadForm({
     e.preventDefault();
     setError(null);
 
-    const meta = collectMetadata();
+    const meta = collectLeadMetadata();
 
     // Build interests array from variant-specific fields
     const interests: string[] = [];
@@ -160,13 +141,7 @@ export default function LeadForm({
       // Hidden attribution fields — packed into the message for v1 email delivery
       // In a future GHL direct integration pass, these will map to GHL contact fields
       form_type: config.form_type,
-      page_url: meta.page_url,
-      page_title: meta.page_title,
-      utm_source: meta.utm_source,
-      utm_medium: meta.utm_medium,
-      utm_campaign: meta.utm_campaign,
-      referrer: meta.referrer,
-      timestamp: new Date().toISOString(),
+      ...meta,
       // SMS consent values — only included when the variant shows the respective checkbox
       smsTransactionalConsent: config.smsConsent.transactional ? smsTransactionalConsent : undefined,
       smsMarketingConsent: config.smsConsent.marketing ? smsMarketingConsent : undefined,
@@ -180,26 +155,6 @@ export default function LeadForm({
       <div className={`flex flex-col items-center justify-center py-10 text-center ${className}`}>
         <CheckCircle className="w-12 h-12 text-[#C9A96E] mb-4" />
         <p className={`text-lg font-semibold ${dark ? "text-[#F5F0EB]" : "text-[#292524]"}`}>{config.successMessage}</p>
-        {/* Staging-only diagnostic block — only renders when server returns _diag (STAGING_DIAG=true) */}
-        {stagingDiag && (
-          <pre
-            style={{
-              marginTop: "16px",
-              padding: "12px",
-              background: "#1a1a1a",
-              color: "#a8ff78",
-              fontSize: "11px",
-              textAlign: "left",
-              borderRadius: "6px",
-              maxWidth: "480px",
-              overflowX: "auto",
-              whiteSpace: "pre-wrap",
-              wordBreak: "break-all",
-            }}
-          >
-            {"[STAGING DIAG]\n" + JSON.stringify(stagingDiag, null, 2)}
-          </pre>
-        )}
       </div>
     );
   }

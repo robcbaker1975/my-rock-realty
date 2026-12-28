@@ -40,7 +40,7 @@ describe("independent contact delivery acknowledgement", () => {
     expect(await sendContactEmail(data)).toEqual({ success: false });
   });
 
-  it("accepts a confirmed CRM contact when SMTP is missing", async () => {
+  it("accepts a confirmed CRM contact and evidence note when SMTP is missing", async () => {
     vi.mocked(sendToGHL).mockResolvedValue({ status: "success", contactId: "synthetic-contact" });
     expect(await sendContactEmail(data)).toEqual({ success: true });
   });
@@ -67,5 +67,31 @@ describe("independent contact delivery acknowledgement", () => {
     vi.mocked(sendToGHL).mockResolvedValue({ status: "success", contactId: "" });
     sendMail.mockResolvedValue({ accepted: [] });
     expect(await sendContactEmail(data)).toEqual({ success: false });
+  });
+
+  it("does not confirm a partial CRM write when email is unavailable", async () => {
+    vi.mocked(sendToGHL).mockResolvedValue({ status: "partial", contactId: "qa-contact", reason: "synthetic failure" });
+    vi.stubEnv("STAGING_DIAG", "true");
+    expect(await sendContactEmail(data)).toEqual({ success: false });
+  });
+  it("accepts independent SMTP despite a partial CRM write and encodes untrusted HTML", async () => {
+    vi.stubEnv("SMTP_USER", "qa@example.invalid");
+    vi.stubEnv("SMTP_PASS", "synthetic-only");
+    vi.stubEnv("STAGING_DIAG", "true");
+    vi.mocked(sendToGHL).mockResolvedValue({ status: "partial", contactId: "qa-contact", reason: "synthetic failure" });
+    sendMail.mockResolvedValue({ accepted: ["broker@example.invalid"] });
+    expect(await sendContactEmail({...data, name: "Synthetic\r\nTester", message:"<img src=x>", smsMarketingConsent:false})).toEqual({success:true});
+    const email = sendMail.mock.calls[0][0];
+    expect(email.html).toContain("&lt;img src=x&gt;");
+    expect(email.html).not.toContain("<img");
+    expect(email.text).toContain("Marketing SMS: Not granted");
+    expect(email.subject).not.toMatch(/[\r\n]/);
+  });
+  it("never falls back to an unconfigured recipient", async () => {
+    vi.stubEnv("SMTP_USER", "qa@example.invalid");
+    vi.stubEnv("SMTP_PASS", "synthetic-only");
+    vi.stubEnv("CONTACT_EMAILS", "");
+    expect(await sendContactEmail(data)).toEqual({success:false});
+    expect(sendMail).not.toHaveBeenCalled();
   });
 });

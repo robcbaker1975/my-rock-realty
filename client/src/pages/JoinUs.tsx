@@ -12,6 +12,7 @@ import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
+import { collectLeadMetadata } from "@/lib/leadMetadata";
 import {
   ArrowRight,
   ArrowLeft,
@@ -88,10 +89,12 @@ export default function JoinUs() {
       return;
     }
     contactMutation.mutate({
+      ...collectLeadMetadata(),
       name: formData.name,
       email: formData.email,
       phone: formData.phone || undefined,
       type: "Agent Inquiry",
+      form_type: "Agent Lead Generation",
       interests: formData.interests,
       message: formData.message || undefined,
       source: "Join Us",
