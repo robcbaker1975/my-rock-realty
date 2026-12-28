@@ -1,15 +1,76 @@
 import { createHmac, randomUUID } from "node:crypto";
-import { lstatSync, openSync, closeSync, realpathSync } from "node:fs";
-import { dirname, isAbsolute } from "node:path";
+import { lstatSync, openSync, closeSync, realpathSync, mkdtempSync, linkSync, rmSync, fsyncSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
 import { createRequire } from "node:module";
 // Vite 5 does not recognize the newer built-in; resolve via Node itself.
-const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
+const { DatabaseSync, backup } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
 import type { ContactFormData, ContactResult } from "../contact";
 
 type Send = (data: ContactFormData) => Promise<ContactResult>;
 type Receipt = { fingerprint: string; receipt_id: string; status: "pending"|"accepted"|"accepted_review"|"held" };
 const failure = (): ContactResult => ({success:false});
 const DAY = 86400000;
+const SCHEMA_VERSION=2;
+function privateDirectory(path:string){
+  if(!isAbsolute(path))throw new Error("Receipt path must be absolute");
+  const parent=dirname(path), directory=lstatSync(parent);
+  if(!directory.isDirectory() || (directory.mode&0o077)!==0 || realpathSync(parent)!==parent || (process.getuid && directory.uid!==process.getuid())) throw new Error("Receipt directory must be private, owned and canonical");
+  return parent;
+}
+function privateFile(path:string){
+  privateDirectory(path);
+  const file=lstatSync(path);
+  if(!file.isFile() || file.nlink!==1 || (file.mode&0o077)!==0 || realpathSync(path)!==path || (process.getuid && file.uid!==process.getuid())) throw new Error("Receipt file must be private, owned and canonical");
+}
+function receiptHasher(key:string){
+  if(!/^[a-f0-9]{64}$/.test(key))throw new Error("Invalid receipt configuration");
+  return (v:string)=>createHmac("sha256",Buffer.from(key,"hex")).update(v).digest("hex");
+}
+function validateStore(db:InstanceType<typeof DatabaseSync>,key:string){
+  const checked=db.prepare("SELECT key_check FROM metadata").all();
+  if(checked.length!==1 || checked[0].key_check!==receiptHasher(key)("website-receipt-store-key-check-v1")) throw new Error("Receipt store key mismatch");
+  if(Number(db.prepare("PRAGMA user_version").get()?.user_version)!==SCHEMA_VERSION) throw new Error("Receipt schema version mismatch");
+  db.prepare("SELECT fingerprint,receipt_id,status,received_at,settled_at,email_key,phone_key FROM receipts LIMIT 0").all();
+}
+function inspectDb(db:InstanceType<typeof DatabaseSync>) {
+  const integrity=db.prepare("PRAGMA quick_check").all();
+  if(integrity.length!==1 || integrity[0].quick_check!=="ok")throw new Error("Receipt integrity check failed");
+  const counts={pending:0,accepted:0,accepted_review:0,held:0};
+  for(const row of db.prepare("SELECT status,count(*) AS n FROM receipts GROUP BY status").all()) {
+    const status=String(row.status);if(!Object.prototype.hasOwnProperty.call(counts,status))throw new Error("Unknown receipt status");
+    counts[status as keyof typeof counts]=Number(row.n);
+  }
+  return {schemaVersion:SCHEMA_VERSION,counts,oldestUnresolvedAt:db.prepare("SELECT min(received_at) AS n FROM receipts WHERE status <> 'accepted'").get()?.n??null};
+}
+function openVerifiedReadOnly(path:string,key:string){
+  privateFile(path);const db=new DatabaseSync(path,{readOnly:true});
+  try{db.exec("PRAGMA busy_timeout=2000; PRAGMA query_only=ON;");validateStore(db,key);return db;}catch(e){db.close();throw e;}
+}
+export function inspectPersistentInquiryStore(path:string,key:string){const db=openVerifiedReadOnly(path,key);try{return inspectDb(db);}finally{db.close();}}
+/** Restricted operator-only read; returns receipt IDs but no fingerprints, email or phone keys. */
+export function listPersistentInquiryHolds(path:string,key:string,limit=100){
+  if(!Number.isSafeInteger(limit)||limit<1||limit>200)throw new Error("Invalid held receipt limit");
+  const db=openVerifiedReadOnly(path,key);
+  try{return db.prepare("SELECT receipt_id,status,received_at,settled_at FROM receipts WHERE status <> 'accepted' ORDER BY received_at,receipt_id LIMIT ?").all(limit);}
+  finally{db.close();}
+}
+/** Native online backup, staged privately and atomically published with no overwrite.
+ * Never restores or activates a store; a restored copy is a reconciliation hold.
+ */
+export async function backupPersistentInquiryStore(path:string,key:string,destination:string){
+  const parent=privateDirectory(destination),db=openVerifiedReadOnly(path,key);
+  let dir:string|undefined;
+  try {
+    dir=mkdtempSync(join(parent,".receipt-backup-"));
+    const temp=join(dir,"copy.sqlite");closeSync(openSync(temp,"wx",0o600));
+    await backup(db,temp);
+    const report=inspectPersistentInquiryStore(temp,key);
+    const fd=openSync(temp,"r");try{fsyncSync(fd);}finally{closeSync(fd);}
+    linkSync(temp,destination);
+    const parentFd=openSync(parent,"r");try{fsyncSync(parentFd);}finally{closeSync(parentFd);}
+    return report;
+  }finally{db.close();if(dir)rmSync(dir,{recursive:true,force:true});}
+}
 
 /** Single-host durable exact-replay protection. Never use on a shared network disk.
  * Initialization is deliberately separate from runtime: missing volumes fail closed.
@@ -17,30 +78,25 @@ const DAY = 86400000;
  */
 export function createPersistentInquiryReceiptGuard(options: {
   path:string; key:string; initialize?:boolean; now?:()=>number;
-  maxEntries?:number; maxRecent?:number; acceptedTtlMs?:number;
+  maxEntries?:number; maxRecent?:number; maxPerContact?:number; acceptedTtlMs?:number;
 }) {
-  const {path,key,initialize=false,now=Date.now,maxEntries=20000,maxRecent=120,acceptedTtlMs=DAY}=options;
+  const {path,key,initialize=false,now=Date.now,maxEntries=20000,maxRecent=120,maxPerContact=6,acceptedTtlMs=DAY}=options;
   if(!isAbsolute(path) || !/^[a-f0-9]{64}$/.test(key) ||
-    ![maxEntries,maxRecent,acceptedTtlMs].every(n=>Number.isSafeInteger(n)&&n>0)) throw new Error("Invalid receipt configuration");
-  const parent=dirname(path);
-  const directory=lstatSync(parent);
-  if(!directory.isDirectory() || (directory.mode&0o077)!==0 || realpathSync(parent)!==parent) throw new Error("Receipt directory must be private and canonical");
+    ![maxEntries,maxRecent,maxPerContact,acceptedTtlMs].every(n=>Number.isSafeInteger(n)&&n>0)) throw new Error("Invalid receipt configuration");
+  privateDirectory(path);
   if(initialize) closeSync(openSync(path,"wx",0o600));
-  const file=lstatSync(path);
-  if(!file.isFile() || file.nlink!==1 || (file.mode&0o077)!==0 || realpathSync(path)!==path) throw new Error("Receipt file must be private and canonical");
-  const hmac=(v:string)=>createHmac("sha256",Buffer.from(key,"hex")).update(v).digest("hex");
+  privateFile(path);
+  const hmac=receiptHasher(key);
   const keyCheck=hmac("website-receipt-store-key-check-v1");
   const db=new DatabaseSync(path);
   try {
     db.exec("PRAGMA busy_timeout=2000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
     if(initialize) {
-      db.exec("BEGIN IMMEDIATE; CREATE TABLE metadata(key_check TEXT NOT NULL); CREATE TABLE receipts(fingerprint TEXT PRIMARY KEY, receipt_id TEXT NOT NULL UNIQUE, status TEXT NOT NULL CHECK(status IN ('pending','accepted','accepted_review','held')), received_at INTEGER NOT NULL, settled_at INTEGER); CREATE INDEX receipt_time ON receipts(received_at);");
+      db.exec("BEGIN IMMEDIATE; CREATE TABLE metadata(key_check TEXT NOT NULL); CREATE TABLE receipts(fingerprint TEXT PRIMARY KEY, receipt_id TEXT NOT NULL UNIQUE, status TEXT NOT NULL CHECK(status IN ('pending','accepted','accepted_review','held')), received_at INTEGER NOT NULL, settled_at INTEGER,email_key TEXT NOT NULL,phone_key TEXT); CREATE INDEX receipt_time ON receipts(received_at); CREATE INDEX receipt_email_time ON receipts(email_key,received_at); CREATE INDEX receipt_phone_time ON receipts(phone_key,received_at); PRAGMA user_version=2;");
       db.prepare("INSERT INTO metadata VALUES(?)").run(keyCheck);
       db.exec("COMMIT");
     }
-    const checked=db.prepare("SELECT key_check FROM metadata").all();
-    if(checked.length!==1 || checked[0].key_check!==keyCheck) throw new Error("Receipt store key mismatch");
-    db.prepare("SELECT fingerprint,receipt_id,status,received_at,settled_at FROM receipts LIMIT 0").all();
+    validateStore(db,key);
   } catch(e) {db.close();throw e;}
   function fingerprint(data:ContactFormData) {
     const {timestamp,receiptId,serverReceivedAt,receiptDurability,...details}=data;
@@ -54,16 +110,22 @@ export function createPersistentInquiryReceiptGuard(options: {
     if(active) return active;
     let receiptId:string;
     const time=now();
+    const emailKey=hmac("contact-email-v1:"+data.email.trim().toLowerCase());
+    const rawDigits=(data.phone||"").replace(/\D/g,"");
+    const digits=rawDigits.length===11 && rawDigits.startsWith("1")?rawDigits.slice(1):rawDigits;
+    const phoneKey=digits.length>=7&&digits.length<=15?hmac("contact-phone-v1:"+digits):null;
     try {
       db.exec("BEGIN IMMEDIATE");
-      db.prepare("DELETE FROM receipts WHERE status='accepted' AND settled_at<=?").run(time-acceptedTtlMs);
+      db.prepare("DELETE FROM receipts WHERE status='accepted' AND settled_at<=? AND received_at<=?").run(time-acceptedTtlMs,time-600000);
       const existing=db.prepare("SELECT fingerprint,receipt_id,status FROM receipts WHERE fingerprint=?").get(hash) as Receipt|undefined;
       if(existing) {db.exec("COMMIT");return {success:existing.status==="accepted" || existing.status==="accepted_review"};}
       const total=Number(db.prepare("SELECT count(*) AS n FROM receipts").get()?.n);
       const recent=Number(db.prepare("SELECT count(*) AS n FROM receipts WHERE received_at>?").get(time-600000)?.n);
-      if(!(total<maxEntries && recent<maxRecent)) {db.exec("COMMIT");return failure();}
+      const emailCount=Number(db.prepare("SELECT count(*) AS n FROM receipts WHERE email_key=? AND received_at>?").get(emailKey,time-600000)?.n);
+      const phoneCount=phoneKey?Number(db.prepare("SELECT count(*) AS n FROM receipts WHERE phone_key=? AND received_at>?").get(phoneKey,time-600000)?.n):0;
+      if(!(total<maxEntries && recent<maxRecent && emailCount<maxPerContact && phoneCount<maxPerContact)) {db.exec("COMMIT");return failure();}
       receiptId=randomUUID();
-      db.prepare("INSERT INTO receipts VALUES(?,?,'pending',?,NULL)").run(hash,receiptId,time);
+      db.prepare("INSERT INTO receipts(fingerprint,receipt_id,status,received_at,settled_at,email_key,phone_key) VALUES(?,?,'pending',?,NULL,?,?)").run(hash,receiptId,time,emailKey,phoneKey);
       db.exec("COMMIT");
     } catch {try {db.exec("ROLLBACK");}catch{} return failure();}
     const task=Promise.resolve().then(()=>send({...data,receiptId,serverReceivedAt:new Date(time).toISOString(),receiptDurability:"persistent"}))

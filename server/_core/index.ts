@@ -7,6 +7,7 @@ import { registerOAuthRoutes } from "./oauth";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
+import { createWebsitePostAdmission } from "./websitePostAdmission";
 import { getPreviewProfile, renderAgentWebsitePreview, PREVIEW_CSP } from "../agentWebsitePreview";
 
 function isPortAvailable(port: number): Promise<boolean> {
@@ -57,10 +58,10 @@ async function startServer() {
       "default-src 'self'",
       // Self + Buying Buddy (mbb2.com, d2w6u17ngtanmy CloudFront)
       // 'unsafe-inline' required: Buying Buddy inline init script in index.html
-      "script-src 'self' 'unsafe-inline' https://www.mbb2.com https://d2w6u17ngtanmy.cloudfront.net",
+      "script-src 'self' 'unsafe-inline' https://www.mbb2.com https://d2w6u17ngtanmy.cloudfront.net https://basemap.mbb2.com",
       // Self + Google Fonts CSS
       // 'unsafe-inline' required: Buying Buddy widget injects inline styles at runtime
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://s3.amazonaws.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://s3.amazonaws.com https://d2olf7uq5h0r9a.cloudfront.net/widget-themes/",
       // Self + Google Fonts files + Buying Buddy widget fonts (s3.amazonaws.com, d2w6u17ngtanmy CloudFront)
       "font-src 'self' https://fonts.gstatic.com https://s3.amazonaws.com https://d2w6u17ngtanmy.cloudfront.net",
       // Self + CDN-hosted images (favicon, og:image) + Buying Buddy listing images
@@ -110,6 +111,7 @@ async function startServer() {
   });
 
 
+  const postAdmission=createWebsitePostAdmission();
   // Public tRPC forms need bounded JSON only. No active file-upload route.
   // Block unsolicited cross-site browser submissions; this is not a bot or rate limiter.
   app.use("/api/trpc", (req,res,next)=>{
@@ -126,6 +128,9 @@ async function startServer() {
         res.status(403).json({error:"Request origin not allowed."});return;
       }
       if(!req.is("application/json")) {res.status(415).json({error:"JSON required."});return;}
+      const admission=postAdmission(req.path);
+      if(!admission) {res.setHeader("Retry-After","60");res.status(429).json({error:"Request limit reached. Please try again later or contact My Rock Realty directly."});return;}
+      res.once("finish",admission);res.once("close",admission);
     }
     next();
   });

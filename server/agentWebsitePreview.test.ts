@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { agentWebsiteProfileSchema, enabledPresentationFeatures, PREVIEW_CAPABILITIES, accessibleInk, colorContrast, SITE_ADDONS, prepareAgentSiteReview } from "../shared/agentWebsite";
+import { agentWebsiteProfileSchema, enabledPresentationFeatures, PREVIEW_CAPABILITIES, accessibleInk, colorContrast, SITE_ADDONS, prepareAgentSiteReview, prepareBrokerageAgentDomain } from "../shared/agentWebsite";
 import { getPreviewProfile, renderAgentWebsitePreview, PREVIEW_CSP } from "./agentWebsitePreview";
 const a=getPreviewProfile("myrock-agent")!, b=getPreviewProfile("alternate-brand")!;
 describe("agent website template foundation",()=>{
@@ -72,5 +72,22 @@ describe("agent website provisioning review (not activation)",()=>{
     [{...a,crmToken:"synthetic"} ,context,"invalid_profile"],
   ] as const)("holds a conflicting or unapproved profile (%#)",(input,ctx,reason)=>{
     expect(prepareAgentSiteReview(input,ctx)).toMatchObject({status:"held",reasons:expect.arrayContaining([reason])});
+  });
+});
+
+describe("internal brokerage agent domain review",()=>{
+  const context={approvedBrokerageId:a.brokerageId,approvedBrokerageName:a.brokerageName,approvedTier:a.tier,approvedAddons:a.addons,approvedAssets:[a.branding.heroImage,a.branding.logo!],identityAndLicenseReviewed:true,reservedSlugs:[],existingSites:[b]};
+  const domains={approvedBrokerageId:a.brokerageId,root:"example.invalid",rootOwnershipReviewed:true,registeredHosts:[]};
+  it("proposes a separate agent hostname without publishing or claiming it",()=>{
+    expect(prepareBrokerageAgentDomain(a,context,domains)).toMatchObject({status:"ready_for_manual_review",proposedHost:"myrock-agent.example.invalid",domainReserved:false,publicationApproved:false});
+  });
+  it.each(["www","api","admin","mail","crm","staging","bad-","a".repeat(64)])("holds reserved or invalid DNS slug %s",slug=>{
+    expect(prepareBrokerageAgentDomain({...a,slug},context,domains)).toMatchObject({status:"held"});
+  });
+  it.each(["https://example.invalid","*.example.invalid","example.invalid/path","127.0.0.1","example.invalid:443"])("holds non-domain root %s",root=>{
+    expect(prepareBrokerageAgentDomain(a,context,{...domains,root})).toMatchObject({status:"held"});
+  });
+  it("holds unverified or cross-brokerage roots and canonical collisions",()=>{
+    for(const d of [{...domains,rootOwnershipReviewed:false},{...domains,approvedBrokerageId:"other"},{...domains,registeredHosts:["MYROCK-AGENT.EXAMPLE.INVALID."]}])expect(prepareBrokerageAgentDomain(a,context,d)).toMatchObject({status:"held"});
   });
 });

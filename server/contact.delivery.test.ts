@@ -88,6 +88,13 @@ describe("independent contact delivery acknowledgement", () => {
     expect(email.text).toContain("CRM capture outcome: partial — reconcile before any retry or release.");
     expect(email.subject).not.toMatch(/[\r\n]/);
   });
+  it("accepts broker email for an existing-contact hold without treating CRM as accepted",async()=>{
+    vi.stubEnv("SMTP_USER","qa@example.invalid");vi.stubEnv("SMTP_PASS","synthetic-only");
+    vi.mocked(sendToGHL).mockResolvedValue({status:"review",reason:"Existing or ambiguous contact requires manual identity review"});
+    sendMail.mockResolvedValue({accepted:["broker@example.invalid"]});
+    expect(await sendContactEmail(data)).toEqual({success:true,reconciliationRequired:true});
+    expect(sendMail.mock.calls[0][0].text).toContain("Existing or ambiguous contact requires manual identity review");
+  });
   it("never falls back to an unconfigured recipient", async () => {
     vi.stubEnv("SMTP_USER", "qa@example.invalid");
     vi.stubEnv("SMTP_PASS", "synthetic-only");

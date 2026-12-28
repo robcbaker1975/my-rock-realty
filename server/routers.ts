@@ -45,6 +45,7 @@ const contactInputSchema = z.object({
   timestamp: z.string().max(300).optional(),    // ISO 8601 submission timestamp
 
   // Reported checkbox evidence only; not permission to initiate outreach.
+  consentDisclosureVersion: z.string().max(100).optional(),
   smsTransactionalConsent: z.boolean().optional(), // MRR Transactional SMS Consent
   smsMarketingConsent: z.boolean().optional(),     // MRR Marketing SMS Consent
 });

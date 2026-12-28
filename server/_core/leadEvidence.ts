@@ -1,4 +1,5 @@
 import type { ContactFormData } from "../contact";
+import { websiteSmsDisclosure, WEBSITE_SMS_DISCLOSURE_VERSION } from "../../shared/websiteConsent";
 import { classifyWebsiteInquiry, WEBSITE_INQUIRY_VERSION } from "../../shared/websiteInquiry";
 
 function safeLocation(value?: string): string | undefined {
@@ -17,12 +18,15 @@ function referrerOrigin(value?:string):string|undefined {
   const location=safeLocation(value);
   return location ? new URL(location).origin : undefined;
 }
-function reportedConsent(value: boolean | undefined, phone?: string) {
+function reportedConsent(value: boolean | undefined, phone: string|undefined, offered:boolean, versionMatches:boolean) {
   if (value === undefined) return "Not collected";
   if (!value) return "Not granted";
-  return phone?.trim() ? "Checkbox selected — review required" : "Checkbox selected without a phone — hold";
+  if(!phone?.trim())return "Checkbox selected without a phone — hold";
+  if(!offered)return "Checkbox selected — not offered for confirmed form; hold";
+  return versionMatches?"Checkbox selected — reported disclosure version; review required":"Checkbox selected — disclosure version unverified; hold";
 }
 export function formatLeadEvidence(data: ContactFormData): string {
+  const disclosure=websiteSmsDisclosure(data.form_type, data.consentDisclosureVersion);
   const lines = [
     "WEBSITE INQUIRY — REVIEW BEFORE AUTOMATED OUTREACH",
     `Intake schema: ${WEBSITE_INQUIRY_VERSION}`,
@@ -32,8 +36,9 @@ export function formatLeadEvidence(data: ContactFormData): string {
     "Release: manual review only; no CRM stage or campaign authorization.",
     `Form Type: ${data.form_type || data.type || "General Inquiry"}`,
     `Name: ${data.name}`, `Email: ${data.email}`, `Phone: ${data.phone || "Not supplied"}`,
-    `Transactional SMS: ${reportedConsent(data.smsTransactionalConsent, data.phone)}`,
-    `Marketing SMS: ${reportedConsent(data.smsMarketingConsent, data.phone)}`,
+    `SMS disclosure version (reported): ${disclosure.versionMatches?WEBSITE_SMS_DISCLOSURE_VERSION:"unverified or legacy"}`,
+    `Transactional SMS: ${reportedConsent(data.smsTransactionalConsent, data.phone, disclosure.transactionalOffered, disclosure.versionMatches)}`,
+    `Marketing SMS: ${reportedConsent(data.smsMarketingConsent, data.phone, disclosure.marketingOffered, disclosure.versionMatches)}`,
     "DNC and channel eligibility: not verified by this form.",
     `Server received: ${data.serverReceivedAt || new Date().toISOString()}`,
   ];

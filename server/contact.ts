@@ -29,6 +29,7 @@ export interface ContactFormData {
   landing_utm_campaign?: string;
   timestamp?: string;
   // Reported checkbox evidence only; not permission to initiate outreach.
+  consentDisclosureVersion?: string;
   smsTransactionalConsent?: boolean; // MRR Transactional SMS Consent
   smsMarketingConsent?: boolean;     // MRR Marketing SMS Consent
 }
@@ -108,7 +109,7 @@ export async function sendContactEmail(data: ContactFormData): Promise<ContactRe
       });
 
       // A partial or uncertain provider write needs reconciliation, even when SMTP accepts.
-      const text = buildEmailBody(data) + "\n\nCRM capture outcome: " + ghlDiag.status + (["partial","error","failed"].includes(ghlDiag.status) ? " — reconcile before any retry or release." : " — review only.");
+      const text = buildEmailBody(data) + "\n\nCRM capture outcome: " + ghlDiag.status + (ghlDiag.status==="review"?" — "+ghlDiag.reason:"") + (["review","partial","error","failed"].includes(ghlDiag.status) ? " — reconcile before any retry or release." : " — review only.");
       const result = await transporter.sendMail({
         from: `"My Rock Realty" <${smtpUser}>`,
         to: recipientEmails,
@@ -129,6 +130,6 @@ export async function sendContactEmail(data: ContactFormData): Promise<ContactRe
 
   const success = ghlAccepted || emailSuccess;
   console.log(`[Contact] Submission outcome: independentChannelAccepted=${success}`);
-  const reconciliationRequired = ["partial","error","failed"].includes(ghlDiag.status) || (!!smtpUser && !!smtpPass && !!recipientEmails && !emailSuccess);
+  const reconciliationRequired = ["review","partial","error","failed"].includes(ghlDiag.status) || (!!smtpUser && !!smtpPass && !!recipientEmails && !emailSuccess);
   return success && reconciliationRequired ? { success, reconciliationRequired: true } : { success };
 }

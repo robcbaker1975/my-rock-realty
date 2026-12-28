@@ -12,6 +12,8 @@ const tierFeatures: Record<SiteTier, readonly SiteAddon[]> = {
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const asset = z.string().regex(/^\/(?:media\/[a-zA-Z0-9_-]+\.(?:webp|jpg|jpeg|png)|colorado-mountain-road-hero\.webp|logo-light\.png)$/);
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/);
+const RESERVED_BROKERAGE_SLUGS=new Set(["www","api","admin","mail","smtp","ftp","crm","portal","login","auth","billing","support","assets","static","status","app","dashboard","idx","dev","staging","test"]);
+const dnsLabel=/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const text = (max: number) => z.string().trim().min(1).max(max);
 
 export const agentWebsiteProfileSchema = z.object({
@@ -76,10 +78,27 @@ export function prepareAgentSiteReview(input:unknown,context:AgentSiteReviewCont
   const reasons:string[]=[];
   if(profile.brokerageId!==context.approvedBrokerageId || profile.brokerageName!==context.approvedBrokerageName || !context.identityAndLicenseReviewed) reasons.push("brokerage_or_identity_review");
   if(profile.tier!==context.approvedTier || profile.addons.some(a=>!context.approvedAddons.includes(a))) reasons.push("feature_approval");
-  if(context.existingSites.some(x=>x.siteId===profile.siteId || x.slug===profile.slug) || context.reservedSlugs.includes(profile.slug)) reasons.push("site_or_slug_conflict");
+  if(context.existingSites.some(x=>x.siteId===profile.siteId || x.slug===profile.slug) || context.reservedSlugs.includes(profile.slug) || RESERVED_BROKERAGE_SLUGS.has(profile.slug) || !dnsLabel.test(profile.slug)) reasons.push("site_or_slug_conflict");
   for(const path of [profile.branding.heroImage,profile.branding.logo,profile.branding.portrait]) {
     if(path && !context.approvedAssets.includes(path)) {reasons.push("asset_approval");break;}
   }
   if(reasons.length) return {status:"held" as const,reasons};
   return {status:"ready_for_manual_review" as const,profile,features:Array.from(enabledPresentationFeatures(profile)),capabilities:PREVIEW_CAPABILITIES};
+}
+
+/** Review-only internal agent subdomain proposal after profile validation. Root
+ * ownership/usage must be independently verified; nothing is reserved, served,
+ * published or mapped to CRM by this function. External domains remain separate.
+ */
+export function prepareBrokerageAgentDomain(input:unknown,context:AgentSiteReviewContext,domains:{
+  approvedBrokerageId:string; root:string; rootOwnershipReviewed:boolean;
+  registeredHosts:readonly string[];
+}) {
+  const review=prepareAgentSiteReview(input,context);
+  if(review.status==="held")return review;
+  const root=domains.root.trim().toLowerCase();
+  if(!domains.rootOwnershipReviewed || domains.approvedBrokerageId!==review.profile.brokerageId || !root.includes(".") || root.length>253 || !root.split(".").every(label=>dnsLabel.test(label)) || !/^[a-z]{2,63}$/.test(root.split(".").at(-1)||""))return {status:"held" as const,reasons:["domain_root_review"]};
+  const proposedHost=review.profile.slug+"."+root;
+  if(proposedHost.length>253 || domains.registeredHosts.some(host=>host.trim().toLowerCase().replace(/\.$/,"")===proposedHost))return {status:"held" as const,reasons:["domain_conflict"]};
+  return {...review,proposedHost,domainReserved:false,publicationApproved:false};
 }

@@ -1,3 +1,4 @@
+import { WEBSITE_SMS_DISCLOSURE_VERSION, WEBSITE_SMS_TRANSACTIONAL_COPY, WEBSITE_SMS_MARKETING_COPY } from "@shared/websiteConsent";
 /**
  * LeadForm.tsx
  * Reusable on-site lead capture form for myrockhomes.com.
@@ -179,6 +180,7 @@ export default function LeadForm({
       // In a future GHL direct integration pass, these will map to GHL contact fields
       form_type: formType,
       ...meta,
+      consentDisclosureVersion: WEBSITE_SMS_DISCLOSURE_VERSION,
       // SMS consent values — only included when the variant shows the respective checkbox
       smsTransactionalConsent: config.smsConsent.transactional ? smsTransactionalConsent : undefined,
       smsMarketingConsent: config.smsConsent.marketing ? smsMarketingConsent : undefined,
@@ -573,7 +575,7 @@ export default function LeadForm({
                 className="mt-0.5 shrink-0 accent-[#C9A96E] w-4 h-4"
               />
               <span className={`text-xs leading-relaxed ${dark ? "text-[#F5F0EB]/70" : "text-charcoal/60"}`}>
-                I consent to receive non-marketing text messages from My Rock Realty, LLC about my inquiry, appointments, scheduling, and service-related updates. Message frequency may vary. Message and data rates may apply. Text HELP for assistance, reply STOP to opt out.
+                {WEBSITE_SMS_TRANSACTIONAL_COPY}
               </span>
             </label>
           )}
@@ -587,7 +589,7 @@ export default function LeadForm({
                 className="mt-0.5 shrink-0 accent-[#C9A96E] w-4 h-4"
               />
               <span className={`text-xs leading-relaxed ${dark ? "text-[#F5F0EB]/70" : "text-charcoal/60"}`}>
-                I consent to receive marketing text messages from My Rock Realty, LLC about educational events, market updates, and occasional promotions. Consent is not a condition of purchase. Message frequency may vary. Message and data rates may apply. Text HELP for assistance, reply STOP to opt out.
+                {WEBSITE_SMS_MARKETING_COPY}
               </span>
             </label>
           )}

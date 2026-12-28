@@ -39,7 +39,27 @@ jobs:
         if: always() && steps.install.outcome == 'success'
         shell: bash
         run: |
-          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm exec vitest run server/contact.delivery.test.ts server/ghl.delivery.test.ts server/websiteInquiry.test.ts server/persistentInquiryReceipt.test.ts server/seoCanonical.test.ts server/agentWebsitePreview.test.ts server/contact.test.ts server/auth.logout.test.ts server/auth.retirement.test.ts
+          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm exec vitest run server/contact.delivery.test.ts server/ghl.delivery.test.ts server/websiteInquiry.test.ts server/persistentInquiryReceipt.test.ts server/websitePostAdmission.test.ts server/websiteConsent.test.ts server/seoCanonical.test.ts server/agentWebsitePreview.test.ts server/contact.test.ts server/auth.logout.test.ts server/auth.retirement.test.ts
+      - name: Synthetic receipt administration acceptance
+        if: always() && steps.install.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          export WEBSITE_RECEIPT_DB_PATH="$d/receipts.sqlite"
+          export WEBSITE_RECEIPT_HMAC_KEY="$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
+          export WEBSITE_RECEIPT_INIT_APPROVED=false
+          if node scripts/website-receipt-admin.ts initialize-empty-store; then exit 1; fi
+          test ! -e "$WEBSITE_RECEIPT_DB_PATH"
+          export WEBSITE_RECEIPT_INIT_APPROVED=true
+          node scripts/website-receipt-admin.ts initialize-empty-store
+          node scripts/website-receipt-admin.ts inspect
+          node scripts/website-receipt-admin.ts backup "$d/backup.sqlite"
+          if node scripts/website-receipt-admin.ts backup "$d/backup.sqlite"; then exit 1; fi
+          WEBSITE_RECEIPT_DB_PATH="$d/backup.sqlite" node scripts/website-receipt-admin.ts inspect
+          node scripts/website-receipt-admin.ts list-holds
+          echo 'PASS isolated operator initialization, inspection, native backup, and no overwrite'
       - name: Type check
         if: always() && steps.install.outcome == 'success'
         shell: bash
@@ -99,6 +119,28 @@ jobs:
               finally:
                   conn.close()
 
+          conn = http.client.HTTPConnection('127.0.0.1', 18641, timeout=10)
+          try:
+              conn.request('GET', '/listing-results', headers={'X-Forwarded-Proto':'https','Host':'myrockhomes.com'})
+              response = conn.getresponse()
+              policy = dict((x.strip().split()[0], x.strip().split()[1:]) for x in response.getheader('Content-Security-Policy').split(';'))
+              assert 'https://basemap.mbb2.com' in policy['script-src']
+              assert 'https://d2olf7uq5h0r9a.cloudfront.net/widget-themes/' in policy['style-src']
+              assert 'https://basemap.mbb2.com' not in policy['connect-src']
+              assert policy['frame-src'] == ["'none'"] and policy['form-action'] == ["'self'"]
+              assert not any(x == '*' or x == 'https:' or 'google.com/maps' in x for x in policy['script-src'])
+              response.read()
+          finally:
+              conn.close()
+          conn = http.client.HTTPConnection('127.0.0.1', 18641, timeout=10)
+          try:
+              conn.request('POST', '/api/trpc/' + ','.join(['contact.submit']*9) + '?batch=1', body='{}', headers={'Content-Type':'application/json','Origin':'https://myrockhomes.com'})
+              response = conn.getresponse()
+              assert response.status == 429 and response.getheader('Retry-After') == '60', response.status
+              response.read()
+          finally:
+              conn.close()
+          print('PASS narrow observed IDX source policy, held frames and oversized tRPC batch rejected before body processing')
           status, kind, data = request('/sitemap.xml')
           assert status == 200 and 'xml' in kind, (status, kind)
           urls = [el.text for el in ET.fromstring(data).findall('.//{*}loc')]

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, rmSync, chmodSync, readFileSync } from "node:fs";
+import { mkdtempSync, rmSync, chmodSync, readFileSync, statSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createPersistentInquiryReceiptGuard as guard } from "./_core/persistentInquiryReceipt";
+import { createPersistentInquiryReceiptGuard as guard, inspectPersistentInquiryStore, listPersistentInquiryHolds, backupPersistentInquiryStore } from "./_core/persistentInquiryReceipt";
 import { deliverWebsiteInquiry } from "./_core/inquiryReceipt";
 const data={name:"Synthetic Test",email:"qa@example.invalid",interests:[]};
 const dirs:string[]=[];
@@ -63,9 +63,9 @@ describe("isolated durable website receipt claims",()=>{
     expect(send).toHaveBeenCalledOnce();
   });
   it("permits distinct intent and expires only accepted receipts",async()=>{
-    let now=1000;const {g}=setup({now:()=>now,acceptedTtlMs:100});const send=vi.fn(async()=>({success:true}));
+    let now=1000;const {g}=setup({now:()=>now,acceptedTtlMs:600000});const send=vi.fn(async()=>({success:true}));
     await g.deliver(data,send);await g.deliver({...data,message:"new intent"},send);
-    now+=99;await g.deliver(data,send);expect(send).toHaveBeenCalledTimes(2);
+    now+=599999;await g.deliver(data,send);expect(send).toHaveBeenCalledTimes(2);
     now++;await g.deliver(data,send);expect(send).toHaveBeenCalledTimes(3);
   });
   it("fails closed at capacity and during global rolling admission limit",async()=>{
@@ -89,6 +89,37 @@ describe("isolated durable website receipt claims",()=>{
     const {options,g}=setup();await g.deliver({...data,message:"synthetic-secret-body"},async()=>({success:true}));close(g);
     const file=readFileSync(options.path).toString("utf8");
     expect(file).not.toContain(data.email);expect(file).not.toContain(data.name);expect(file).not.toContain("synthetic-secret-body");
+  });
+  it("limits normalized contact identifiers across new payloads and connections without blocking exact replay",async()=>{
+    let now=1000;const {options,g}=setup({maxPerContact:1,now:()=>now});const other=reopen(options);
+    const d={...data,phone:"+1 (303) 555-0100"};
+    const send=vi.fn(async()=>({success:true}));
+    expect(await g.deliver(d,send)).toEqual({success:true});
+    expect(await other.deliver({...d,email:"QA@EXAMPLE.INVALID",message:"changed"},send)).toEqual({success:false});
+    expect(await other.deliver({...d,email:"second@example.invalid",phone:"3035550100"},send)).toEqual({success:false});
+    expect(await other.deliver(d,send)).toEqual({success:true});expect(send).toHaveBeenCalledTimes(1);
+    now+=600000;expect(await other.deliver({...d,message:"new"},send)).toEqual({success:true});
+  });
+  it("uses read-only integrity inspection and creates an exclusive native backup of live WAL state",async()=>{
+    const {options,g,dir}=setup();
+    await g.deliver(data,async()=>({success:true}));
+    await g.deliver({...data,message:"uncertain"},async()=>({success:true,reconciliationRequired:true}));
+    await g.deliver({...data,message:"failed"},async()=>({success:false}));
+    const report=inspectPersistentInquiryStore(options.path,options.key);
+    expect(report.counts).toEqual({accepted:1,accepted_review:1,held:1,pending:0});
+    const holds=listPersistentInquiryHolds(options.path,options.key);
+    expect(holds.map(h=>h.status).sort()).toEqual(["accepted_review","held"]);
+    expect(JSON.stringify(holds)).not.toContain("fingerprint");
+    const dest=join(dir,"backup.sqlite");
+    expect(await backupPersistentInquiryStore(options.path,options.key,dest)).toEqual(report);
+    expect(statSync(dest).mode&0o077).toBe(0);
+    expect(inspectPersistentInquiryStore(dest,options.key)).toEqual(report);
+    await expect(backupPersistentInquiryStore(options.path,options.key,dest)).rejects.toThrow();
+    expect(inspectPersistentInquiryStore(dest,options.key)).toEqual(report);
+    const restored=reopen({...options,path:dest});const send=vi.fn(async()=>({success:true}));
+    expect(await restored.deliver({...data,message:"uncertain"},send)).toEqual({success:true});
+    expect(await restored.deliver({...data,message:"failed"},send)).toEqual({success:false});expect(send).not.toHaveBeenCalled();
+    const bad=join(dir,"bad.sqlite");await expect(backupPersistentInquiryStore(options.path,"cd".repeat(32),bad)).rejects.toThrow();expect(existsSync(bad)).toBe(false);
   });
   it("does not fall back to memory when configured storage is unavailable",async()=>{
     vi.stubEnv("WEBSITE_RECEIPT_MODE","durable");vi.stubEnv("WEBSITE_RECEIPT_DB_PATH","");vi.stubEnv("WEBSITE_RECEIPT_HMAC_KEY","");
