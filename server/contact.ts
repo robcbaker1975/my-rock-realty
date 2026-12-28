@@ -1,5 +1,4 @@
 import nodemailer from "nodemailer";
-import { notifyOwner } from "./_core/notification";
 import { sendToGHL, type GHLDiag } from "./_core/ghl";
 
 export interface ContactFormData {
@@ -176,7 +175,7 @@ function buildHtmlBody(data: ContactFormData): string {
 }
 
 /**
- * Send the lead form submission via email and in-app notification.
+ * Send the lead form submission via CRM and email.
  * Supports all 7 form variants via form_type routing.
  * When STAGING_DIAG=true, returns a _diag field with GHL and email result details.
  */
@@ -192,16 +191,7 @@ export async function sendContactEmail(data: ContactFormData): Promise<ContactRe
 
   console.log(`[Contact] Submission received: formType="${formType}"`);
 
-  // Retain the existing Manus notification as best-effort during migration.
-  // It is not an independently accessible lead-delivery confirmation.
-  try {
-    await notifyOwner({
-      title: subjectLine,
-      content: buildEmailBody(data),
-    });
-  } catch {
-    console.warn("[Contact] Owner notification failed");
-  }
+  // Only independently controlled delivery channels are used.
 
   let ghlDiag: GHLDiag = { status: "skipped", reason: "not run" };
   try {

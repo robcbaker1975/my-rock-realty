@@ -57,13 +57,59 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
-            if curl --fail --silent --max-time 3 http://127.0.0.1:18641/ -o /tmp/myrock-home.html; then break; fi
+            if curl --fail --silent --max-time 3 -H 'X-Forwarded-Proto: https' http://127.0.0.1:18641/ -o /tmp/myrock-home.html; then break; fi
             sleep 1
           done
           test -s /tmp/myrock-home.html
-          for path in /sitemap.xml /denver-homes-for-sale /colorado-home-buying-workshop; do
-            curl --fail --silent --show-error --max-time 10 "http://127.0.0.1:18641$path" -o /tmp/myrock-response
-            test -s /tmp/myrock-response
-            echo "PASS $path"
-          done
-          echo "PASS homepage. No forms submitted or provider credentials supplied."
+          python3 - <<'PY'
+          import http.client, xml.etree.ElementTree as ET
+          from urllib.parse import urlsplit
+          from html.parser import HTMLParser
+
+          class Page(HTMLParser):
+              canonical = None
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if tag == 'link' and attrs.get('rel') == 'canonical':
+                      self.canonical = attrs.get('href')
+
+          def request(path, method='GET'):
+              conn = http.client.HTTPConnection('127.0.0.1', 18641, timeout=10)
+              try:
+                  conn.request(method, path, headers={'X-Forwarded-Proto': 'https', 'Host': 'myrockhomes.com'})
+                  response = conn.getresponse()
+                  return response.status, response.getheader('Content-Type', ''), response.read()
+              finally:
+                  conn.close()
+
+          status, kind, data = request('/sitemap.xml')
+          assert status == 200 and 'xml' in kind, (status, kind)
+          urls = [el.text for el in ET.fromstring(data).findall('.//{*}loc')]
+          assert len(urls) >= 100 and len(set(urls)) == len(urls)
+          issues = []
+          response_issues = []
+          for url in urls:
+              parts = urlsplit(url)
+              assert parts.scheme == 'https' and parts.netloc == 'myrockhomes.com' and not parts.query
+              status, kind, body = request(parts.path or '/')
+              if not (status == 200 and 'text/html' in kind and b'<html' in body.lower()):
+                  response_issues.append((parts.path, status, kind))
+                  continue
+              page = Page()
+              page.feed(body.decode('utf-8', errors='replace'))
+              if page.canonical != url:
+                  issues.append((parts.path, page.canonical))
+          print(f'{len(urls) - len(response_issues)}/{len(urls)} sitemap URLs returned HTTP 200 HTML')
+          for issue in response_issues:
+              print('HTTP REVIEW', *issue)
+          print(f'Canonical metadata mismatches: {len(issues)}')
+          for issue in issues:
+              print('CANONICAL REVIEW', *issue)
+          status, kind, body = request('/api/chat', 'POST')
+          assert status == 410 and 'application/json' in kind, (status, kind)
+          print('PASS retired chat route (410)')
+          status, kind, body = request('/sitemap.xml')
+          assert status == 200
+          print('No lead submissions, live provider requests or credentials.')
+          assert not response_issues, 'Sitemap HTTP response issues require review'
+          PY

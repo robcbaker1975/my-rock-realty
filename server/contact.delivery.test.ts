@@ -25,14 +25,17 @@ describe("independent contact delivery acknowledgement", () => {
     sendMail.mockResolvedValue({ accepted: [] });
   });
 
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    expect(notifyOwner).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
 
   it("holds when every independent channel is unavailable", async () => {
     expect(await sendContactEmail(data)).toEqual({ success: false });
     expect(nodemailer.createTransport).not.toHaveBeenCalled();
   });
 
-  it("does not count Manus acceptance alone", async () => {
+  it("never attempts the retired notification even if it would accept", async () => {
     vi.mocked(notifyOwner).mockResolvedValue(true);
     expect(await sendContactEmail(data)).toEqual({ success: false });
   });
