@@ -34,11 +34,11 @@ jobs:
           npm install --global pnpm@10.4.1 --ignore-scripts
           pnpm --version
           pnpm install --frozen-lockfile --ignore-scripts
-      - name: Run only mocked contact delivery regressions
+      - name: Run mocked contact and retired authentication regressions
         if: always() && steps.install.outcome == 'success'
         shell: bash
         run: |
-          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm exec vitest run server/contact.delivery.test.ts server/ghl.delivery.test.ts server/contact.test.ts
+          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm exec vitest run server/contact.delivery.test.ts server/ghl.delivery.test.ts server/contact.test.ts server/auth.logout.test.ts server/auth.retirement.test.ts
       - name: Type check
         if: always() && steps.install.outcome == 'success'
         shell: bash
@@ -64,7 +64,9 @@ jobs:
           done
           test -s /tmp/myrock-home.html
           python3 - <<'PY'
-          import hashlib, http.client, xml.etree.ElementTree as ET
+          import hashlib, http.client, json, xml.etree.ElementTree as ET
+          from pathlib import Path
+          from urllib.parse import quote
           from urllib.parse import urlsplit
           from html.parser import HTMLParser
 
@@ -187,6 +189,29 @@ jobs:
           status, kind, body = request('/api/chat', 'POST')
           assert status == 410 and 'application/json' in kind, (status, kind)
           print('PASS retired chat route (410)')
+          for suffix in ('', '?code=synthetic&state=synthetic'):
+              status, kind, body = request('/api/oauth/callback' + suffix)
+              assert status == 410 and 'application/json' in kind and b'synthetic' not in body
+          def trpc_request(path, method='GET', body=None):
+              conn = http.client.HTTPConnection('127.0.0.1', 18641, timeout=10)
+              try:
+                  conn.request(method, path, body=body, headers={'X-Forwarded-Proto':'https','Host':'myrockhomes.com','Cookie':'app_session_id=synthetic-legacy','Content-Type':'application/json'})
+                  res = conn.getresponse()
+                  return res.status, json.loads(res.read())
+              finally:
+                  conn.close()
+          status, payload = trpc_request('/api/trpc/auth.me')
+          assert status == 200 and payload['result']['data']['json'] is None, (status, payload)
+          status, payload = trpc_request('/api/trpc/system.notifyOwner', 'POST', json.dumps({'json': {'title':'synthetic','content':'synthetic'}}))
+          assert status == 403 and payload['error']['json']['data']['code'] == 'FORBIDDEN', (status, payload)
+          status, payload = trpc_request('/api/trpc/system.health?input=' + quote(json.dumps({'json':{'timestamp':1}})))
+          assert status == 200 and payload['result']['data']['json']['ok'] is True, (status, payload)
+          forbidden = (b'WebDevAuthPublicService/ExchangeToken', b'WebDevAuthPublicService/GetUserInfo', b'/app-auth', b'VITE_OAUTH_PORTAL_URL')
+          bundles = [Path('dist/index.js'), *Path('dist/public/assets').glob('*.js')]
+          for bundle in bundles:
+              content = bundle.read_bytes()
+              assert not any(token in content for token in forbidden), bundle
+          print('PASS retired OAuth callback (410), anonymous legacy cookie, denied admin call, public health and no retired identity endpoints in built bundles')
           status, kind, body = request('/sitemap.xml')
           assert status == 200
           print('No lead submissions, live provider requests or credentials.')

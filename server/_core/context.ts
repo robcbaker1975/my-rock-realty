@@ -1,6 +1,5 @@
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
 import type { User } from "../../drizzle/schema";
-import { sdk } from "./sdk";
 
 export type TrpcContext = {
   req: CreateExpressContextOptions["req"];
@@ -11,18 +10,12 @@ export type TrpcContext = {
 export async function createContext(
   opts: CreateExpressContextOptions
 ): Promise<TrpcContext> {
-  let user: User | null = null;
-
-  try {
-    user = await sdk.authenticateRequest(opts.req);
-  } catch (error) {
-    // Authentication is optional for public procedures.
-    user = null;
-  }
-
+  // This deployment is a public brokerage website. Do not accept retired
+  // provider sessions or perform remote user lookups. Private features remain
+  // unavailable until a separately approved identity provider is integrated.
   return {
     req: opts.req,
     res: opts.res,
-    user,
+    user: null,
   };
 }
