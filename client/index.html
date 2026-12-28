@@ -2,13 +2,7 @@
 <html lang="en">
 
   <head>
-    <!-- Google Tag Manager -->
-    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-    })(window,document,'script','dataLayer','GTM-MRFR745B');</script>
-    <!-- End Google Tag Manager -->
+    <!-- Analytics held pending tag, consent and destination validation. -->
     <meta charset="UTF-8" />
     <meta
       name="viewport"
@@ -47,61 +41,17 @@
     <!-- Preconnect: Google Fonts (used on every page) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Preconnect: GTM (loads on every page, early connection reduces script delay) -->
-    <link rel="preconnect" href="https://www.googletagmanager.com" />
     <!-- Preconnect: Buying Buddy CDN (loads on every page) -->
     <link rel="preconnect" href="https://d2w6u17ngtanmy.cloudfront.net" crossorigin />
-    <!-- DNS prefetch: LeadConnector / GHL form widget -->
-    <link rel="dns-prefetch" href="https://link.msgsndr.com" />
-    <link rel="dns-prefetch" href="https://api.leadconnectorhq.com" />
     <!-- Non-blocking font load: media=print trick defers render-blocking CSS until after paint -->
     <link rel="preload" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Libre+Franklin:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'" />
     <noscript><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Libre+Franklin:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" /></noscript>
   </head>
 
   <body>
-    <!-- Google Tag Manager (noscript) -->
-    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MRFR745B"
-    height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-    <!-- End Google Tag Manager (noscript) -->
     <div id="root"></div>
 
-    <!-- LeadConnector Workshop Popup Form -->
-    <!-- src deferred to first interaction to prevent eager reCAPTCHA load -->
-    <iframe
-      data-src="https://api.leadconnectorhq.com/widget/form/sD4hCHIgZtHikPcqCh1z"
-      style="display:none;width:100%;height:100%;border:none;border-radius:3px;position:fixed;top:0;left:0;z-index:9999"
-      id="popup-sD4hCHIgZtHikPcqCh1z"
-      data-layout="{'id':'POPUP'}"
-      data-trigger-type="manual"
-      data-trigger-value=""
-      data-activation-type="manual"
-      data-activation-value=""
-      data-deactivation-type="neverDeactivate"
-      data-deactivation-value=""
-      data-form-name="Colorado Homebuying Workshop"
-      data-height="706"
-      data-layout-iframe-id="popup-sD4hCHIgZtHikPcqCh1z"
-      data-form-id="sD4hCHIgZtHikPcqCh1z"
-      title="Colorado Homebuying Workshop">
-    </iframe>
-    <script defer src="https://link.msgsndr.com/js/form_embed.js"></script>
-    <script>
-      (function() {
-        var loaded = false;
-        function loadLC() {
-          if (loaded) return;
-          loaded = true;
-          var iframe = document.getElementById('popup-sD4hCHIgZtHikPcqCh1z');
-          if (iframe && iframe.dataset.src) {
-            iframe.src = iframe.dataset.src;
-          }
-        }
-        ['click','scroll','mousemove','touchstart'].forEach(function(evt) {
-          document.addEventListener(evt, loadLC, { once: true, passive: true });
-        });
-      })();
-    </script>
+    <!-- Workshop inquiries use the shared, reviewed website intake. -->
 
     <script type="module" src="/src/main.tsx"></script>
   </body>

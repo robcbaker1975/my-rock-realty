@@ -5,7 +5,8 @@
  * Scope: This page only. Do not add other worksheets or resource links here.
  */
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import ClientInquiryForm from "@/components/ClientInquiryForm";
 import Navbar from "@/components/Navbar";
 import SeoHead from "@/components/seo/SeoHead";
 
@@ -23,6 +24,13 @@ const breadcrumbItems = [
 ];
 
 export default function NeedsWantsDreams() {
+  const [answers,setAnswers]=useState({needs:"",wants:"",dreams:""});
+  function downloadWorksheet() {
+    const content = ["My Rock Realty — Needs, Wants & Dreams",...(["needs","wants","dreams"] as const).map(key=>key.toUpperCase()+":\n"+answers[key])].join("\n\n");
+    const url=URL.createObjectURL(new Blob([content],{type:"text/plain;charset=utf-8"}));
+    const a=document.createElement("a"); a.href=url; a.download="MyRock_Needs_Wants_Dreams.txt";a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
   useEffect(() => {
     document.title = "Needs, Wants & Dreams Worksheet | Colorado Home Buying Workshop";
   }, []);
@@ -128,16 +136,16 @@ export default function NeedsWantsDreams() {
         {/* ─── Embed ─── */}
         <section className={`${DEEP_CHARCOAL} py-12 px-4`} id="worksheet">
           <div className="max-w-2xl mx-auto">
-            <div className="rounded-lg overflow-hidden bg-white">
-              <iframe
-                src="https://api.leadconnectorhq.com/widget/survey/vmVwMetnLLR1p5xHDyJo"
-                style={{ border: "none", width: "100%", minHeight: "600px" }}
-                scrolling="no"
-                id="vmVwMetnLLR1p5xHDyJo"
-                title="survey"
-              />
-              <script src="https://link.msgsndr.com/js/form_embed.js" />
+            <div className="rounded-lg bg-white p-5 sm:p-8 space-y-5" data-local-worksheet>
+              <h2 className="text-2xl font-bold text-charcoal">Your home search worksheet</h2>
+              <p className="text-charcoal/75 text-sm">Your answers stay in this page until you leave or reload. Download a copy to keep; nothing is submitted from this worksheet.</p>
+              {(["needs","wants","dreams"] as const).map(key=><div key={key}>
+                <label htmlFor={"worksheet-"+key} className="block font-semibold text-charcoal mb-2 capitalize">{key}</label>
+                <textarea id={"worksheet-"+key} rows={4} maxLength={1500} autoComplete="off" className="w-full rounded-md border border-charcoal/25 p-3 text-base text-charcoal" value={answers[key]} onChange={e=>setAnswers({...answers,[key]:e.target.value})} />
+              </div>)}
+              <button className="min-h-12 px-5 py-3 rounded bg-gold text-charcoal font-semibold" type="button" onClick={downloadWorksheet}>Download my worksheet</button>
             </div>
+            <ClientInquiryForm variant="buyer" source="Needs Wants Dreams Worksheet" title="Want help planning your home search?" />
           </div>
         </section>
 

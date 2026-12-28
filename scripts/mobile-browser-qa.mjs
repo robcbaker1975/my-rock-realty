@@ -174,6 +174,17 @@ try {
   assert.equal(intakeRequests-beforeJoin,1);
   assert.ok(lastIntakeBody.includes("Join Us")&&lastIntakeBody.includes("landing_utm_campaign")&&lastIntakeBody.includes("qa-campaign")&&!lastIntakeBody.includes("not-for-intake"),lastIntakeBody);
   console.log("PASS public Join Us common intake and privacy-preserving campaign attribution");
+  await size(390,844);
+  await goto("/colorado-home-buying-workshop/resources/needs-wants-dreams/");
+  await waitFor("!!document.querySelector('[data-local-worksheet]')","local worksheet");
+  assert.equal(await ev("document.querySelectorAll('[data-local-worksheet] textarea').length"),3);
+  assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth+1"));
+  assert.equal(await ev("document.querySelectorAll('iframe[src*=\"leadconnectorhq.com\"],script[src*=\"msgsndr.com\"]').length"),0);
+  const beforeWorksheet=intakeRequests;
+  await ev("(()=>{const e=document.querySelector('#worksheet-needs');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'Synthetic worksheet answer');e.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  assert.equal(intakeRequests,beforeWorksheet);
+  assert.ok(await ev("document.querySelector('#worksheet-needs').value==='Synthetic worksheet answer'"));
+  console.log("PASS local-only worksheet editing without CRM or survey embed");
   for (const [slug,tier,feature,excluded,width,height] of [
     ["myrock-agent","growth","idxSearch","referral",390,844],
     ["alternate-brand","starter","referral","idxSearch",1440,900]

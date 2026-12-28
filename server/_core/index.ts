@@ -55,22 +55,20 @@ async function startServer() {
     // 'unsafe-inline' in style-src is required by Buying Buddy widget inline styles.
     const csp = [
       "default-src 'self'",
-      // Self + Buying Buddy (mbb2.com, d2w6u17ngtanmy CloudFront) + GHL form embed (link.msgsndr.com)
+      // Self + Buying Buddy (mbb2.com, d2w6u17ngtanmy CloudFront)
       // 'unsafe-inline' required: Buying Buddy inline init script in index.html
-      // GTM loads from googletagmanager.com (blocked without this entry)
-      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.mbb2.com https://d2w6u17ngtanmy.cloudfront.net https://link.msgsndr.com",
+      "script-src 'self' 'unsafe-inline' https://www.mbb2.com https://d2w6u17ngtanmy.cloudfront.net",
       // Self + Google Fonts CSS
       // 'unsafe-inline' required: Buying Buddy widget injects inline styles at runtime
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://s3.amazonaws.com",
       // Self + Google Fonts files + Buying Buddy widget fonts (s3.amazonaws.com, d2w6u17ngtanmy CloudFront)
       "font-src 'self' https://fonts.gstatic.com https://s3.amazonaws.com https://d2w6u17ngtanmy.cloudfront.net",
       // Self + CDN-hosted images (favicon, og:image) + Buying Buddy listing images
-      // GTM pixel + GA pixel added for tag-fired tracking pixels
-      "img-src 'self' data: https://www.googletagmanager.com https://www.google-analytics.com https://d2xsxph8kpxj0f.cloudfront.net https://d2w6u17ngtanmy.cloudfront.net https://www.mbb2.com https://photos.sparkplatform.com https://cdn.photos.sparkplatform.com https://*.sparkplatform.com https://*.amazonaws.com https://*.cartocdn.com https://d2jdjs2y9vy4n2.cloudfront.net",
-      // Self + tRPC/API calls + GHL API + Buying Buddy data endpoints + GTM data layer
-      "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://api.leadconnectorhq.com https://www.mbb2.com https://d2w6u17ngtanmy.cloudfront.net",
-      // GHL popup form is loaded in an iframe from api.leadconnectorhq.com
-      "frame-src https://api.leadconnectorhq.com",
+      "img-src 'self' data: https://d2xsxph8kpxj0f.cloudfront.net https://d2w6u17ngtanmy.cloudfront.net https://www.mbb2.com https://photos.sparkplatform.com https://cdn.photos.sparkplatform.com https://*.sparkplatform.com https://*.amazonaws.com https://*.cartocdn.com https://d2jdjs2y9vy4n2.cloudfront.net",
+      // Self + tRPC/API calls + Buying Buddy data endpoints
+      "connect-src 'self' https://www.mbb2.com https://d2w6u17ngtanmy.cloudfront.net",
+      // Direct embedded forms remain held; use the reviewed website intake.
+      "frame-src 'none'",
       // Prevent this page from being framed by other origins
       "frame-ancestors 'self'",
       "base-uri 'self'",
@@ -111,9 +109,34 @@ async function startServer() {
     res.status(200).type("html").send(renderAgentWebsitePreview(profile));
   });
 
-  // Configure body parser with larger size limit for file uploads
-  app.use(express.json({ limit: "50mb" }));
-  app.use(express.urlencoded({ limit: "50mb", extended: true }));
+
+  // Public tRPC forms need bounded JSON only. No active file-upload route.
+  // Block unsolicited cross-site browser submissions; this is not a bot or rate limiter.
+  app.use("/api/trpc", (req,res,next)=>{
+    if(req.method==="POST") {
+      res.setHeader("Cache-Control","no-store");
+      const origin=req.get("origin");
+      const allowed=new Set(["https://myrockhomes.com","https://www.myrockhomes.com","https://my-rock-realty-staging.onrender.com"]);
+      const host=req.get("host")||"";
+      const local=["127.0.0.1","::1","::ffff:127.0.0.1"].includes(req.socket.remoteAddress||"");
+      if(local && /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/.test(host)) {
+        allowed.add("http://"+host);allowed.add("https://"+host);
+      }
+      if(req.get("sec-fetch-site")==="cross-site" || (origin && !allowed.has(origin))) {
+        res.status(403).json({error:"Request origin not allowed."});return;
+      }
+      if(!req.is("application/json")) {res.status(415).json({error:"JSON required."});return;}
+    }
+    next();
+  });
+  app.use(express.json({limit:"256kb"}));
+  app.use(express.urlencoded({limit:"32kb",extended:false}));
+  app.use((err: any,_req:express.Request,res:express.Response,next:express.NextFunction)=>{
+    if(err?.type==="entity.too.large"){res.status(413).json({error:"Request is too large."});return;}
+    if(err?.type==="entity.parse.failed"){res.status(400).json({error:"Malformed request."});return;}
+    next(err);
+  });
+
   // 301 redirect: enforce non-www canonical hostname in production
   // Uses x-forwarded-host (set by the CDN/load balancer) to determine the
   // original custom domain. Falls back to host header only if x-forwarded-host
@@ -127,11 +150,12 @@ async function startServer() {
     const forwardedHost = req.headers["x-forwarded-host"];
     const host = (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost) || req.headers.host || "";
     const proto = req.headers["x-forwarded-proto"] || req.protocol;
-    const isWww = host.startsWith("www.");
+    const isWww = host.toLowerCase() === "www.myrockhomes.com";
     const isHttps = proto === "https";
     if (isWww || !isHttps) {
-      const nonWwwHost = host.replace(/^www\./, "");
-      return res.redirect(301, `https://${nonWwwHost}${req.originalUrl}`);
+      // Never reflect a request-supplied hostname in a redirect. Preserve path/query.
+      const target = host.toLowerCase() === "my-rock-realty-staging.onrender.com" ? "my-rock-realty-staging.onrender.com" : "myrockhomes.com";
+      return res.redirect(301, `https://${target}${req.originalUrl.startsWith("/") ? req.originalUrl : "/"}`);
     }
     next();
   });

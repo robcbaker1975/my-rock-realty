@@ -95,6 +95,9 @@ export async function sendContactEmail(data: ContactFormData): Promise<ContactRe
     try {
       const transporter = nodemailer.createTransport({
         service: "gmail",
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
         auth: {
           user: smtpUser,
           pass: smtpPass,

@@ -117,6 +117,7 @@ jobs:
                   continue
               page = Page()
               page.feed(body.decode('utf-8', errors='replace'))
+              assert b'googletagmanager.com' not in body.lower() and b'link.msgsndr.com/js/form_embed.js' not in body.lower() and b'api.leadconnectorhq.com/widget/' not in body.lower(), parts.path
               sitemap_assets.update(page.assets)
               for name in migrated_media_names:
                   if name.encode() in body:
@@ -266,6 +267,29 @@ jobs:
           assert status == 503 and payload['error']['json']['data']['code'] == 'SERVICE_UNAVAILABLE', (status, payload)
           assert '_diag' not in json.dumps(payload)
           print('PASS isolated synthetic intake fails closed without delivery credentials')
+          for headers, body, expected in [
+              ({'Origin':'https://unapproved.example.invalid','Content-Type':'application/json'},'{}',403),
+              ({'Sec-Fetch-Site':'cross-site','Content-Type':'application/json'},'{}',403),
+              ({'Content-Type':'text/plain'},'hello',415),
+              ({'Content-Type':'application/json'},'{malformed',400),
+              ({'Content-Type':'application/json'},json.dumps({'data':'x'*270000}),413),
+          ]:
+              conn=http.client.HTTPConnection('127.0.0.1',18641,timeout=10)
+              try:
+                  conn.request('POST','/api/trpc/contact.submit',body=body,headers={'X-Forwarded-Proto':'https','Host':'myrockhomes.com',**headers})
+                  res=conn.getresponse()
+                  assert res.status==expected,(res.status,expected)
+                  assert b'Error:' not in res.read()
+              finally: conn.close()
+          conn=http.client.HTTPConnection('127.0.0.1',18641,timeout=10)
+          try:
+              conn.request('GET','/contact?utm_source=synthetic',headers={'Host':'unapproved.example.invalid','X-Forwarded-Proto':'http'})
+              res=conn.getresponse()
+              assert res.status==301 and res.getheader('Location')=='https://myrockhomes.com/contact?utm_source=synthetic'
+              res.read()
+          finally: conn.close()
+          print('PASS cross-site and malformed request rejection, size guard and fixed canonical redirect')
+          print('PASS legacy third-party form and tag scripts absent from sitemap responses')
           print('No live lead submissions, live provider requests or credentials.')
           for slug in ('myrock-agent','alternate-brand'):
               path='/__agent-preview/'+slug
