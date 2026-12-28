@@ -156,6 +156,7 @@ async function prerenderAll() {
   "entry-server-highland": resolve(ROOT, "client/src/entry-server-highland.tsx"),
   "entry-server-home": resolve(ROOT, "client/src/entry-server-home.tsx"),
   "entry-server-buying-in-lohi-denver": resolve(ROOT, "client/src/entry-server-buying-in-lohi-denver.tsx"),
+  "entry-server-wolf-ranch": resolve(ROOT, "client/src/entry-server-wolf-ranch.tsx"),
   "entry-server-interquest": resolve(ROOT, "client/src/entry-server-interquest.tsx"),
   "entry-server-buying-a-home-colorado": resolve(ROOT, "client/src/entry-server-buying-a-home-colorado.tsx"),
   "entry-server-selling-a-home-colorado": resolve(ROOT, "client/src/entry-server-selling-a-home-colorado.tsx"),
@@ -4066,6 +4067,50 @@ async function prerenderAll() {
     const written_buying_in_lohi_denver = readFileSync(resolve(serverPrerenderedDir, "buying-in-lohi-denver.html"), "utf-8");
     if (written_buying_in_lohi_denver.includes('<div id="root"></div>')) throw new Error("[prerender-all] FAIL: root still empty for buying-in-lohi-denver");
     console.log("[prerender-all] Done: buying-in-lohi-denver");
+  }
+
+  // --- wolf-ranch-colorado-springs-real-estate (existing guide) ---
+  {
+    const ssrMod = await import(resolve(ROOT, "dist/server/entry-server-wolf-ranch.js"));
+    const renderedHtml = ssrMod.renderWolfRanchColoradoSpringsRealEstate();
+    const prerenderedShell = shell.replace(PLACEHOLDER, `<div id="root">${renderedHtml}</div>`);
+    const _seoBlock = buildSeoHeadBlock({
+      title: "Living in Wolf Ranch, Colorado Springs: Real Estate, Tradeoffs, and What It's Like",
+      description: "Thinking about living in Wolf Ranch, Colorado Springs? Learn what Wolf Ranch is actually like, who it fits, the real tradeoffs, and how it compares with Briargate, Banning Lewis Ranch, and Cordera.",
+      canonical: "https://myrockhomes.com/wolf-ranch-colorado-springs-real-estate/",
+      ogImage: OG_IMAGE_DEFAULT,
+      schemas: [
+        ...BASE_SCHEMAS,
+        {
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          "mainEntity": [
+            { "@type": "Question", "name": "What do buyers usually notice once they actually start driving Wolf Ranch?", "acceptedAnswer": { "@type": "Answer", "text": "Most buyers start seeing pretty quickly that Wolf Ranch feels newer, more active, and more built around the neighborhood itself than a lot of nearby north-side options. It usually gets easier to understand in person than it does online." } },
+            { "@type": "Question", "name": "What makes Wolf Ranch different from Briargate?", "acceptedAnswer": { "@type": "Answer", "text": "Briargate is usually the broader all-around north-side choice. Wolf Ranch usually feels more like a newer neighborhood choice where the neighborhood itself is doing more of the work." } },
+            { "@type": "Question", "name": "What kind of buyer usually ends up choosing Wolf Ranch?", "acceptedAnswer": { "@type": "Answer", "text": "Usually it is someone who wants the north side to feel newer, more active, and more neighborhood-driven, and likes the idea of trails, parks, and open space being part of everyday life." } },
+            { "@type": "Question", "name": "Who usually moves on from Wolf Ranch?", "acceptedAnswer": { "@type": "Answer", "text": "Usually it is a buyer who wants the most established north-side feel, less of a planned-community setup, or a broader default answer." } },
+            { "@type": "Question", "name": "Does Wolf Ranch feel newer than Briargate and Cordera?", "acceptedAnswer": { "@type": "Answer", "text": "Usually yes, especially compared with Briargate. Compared with Cordera, it often feels a little newer and a little more active in how it comes across." } },
+            { "@type": "Question", "name": "Is Wolf Ranch mostly about the amenities?", "acceptedAnswer": { "@type": "Answer", "text": "Not only that, but the neighborhood itself is a real part of why people choose it. The trails, parks, lake, and open-space feel shape how it lives." } },
+            { "@type": "Question", "name": "How does Wolf Ranch compare with Cordera?", "acceptedAnswer": { "@type": "Answer", "text": "Cordera usually feels a little more polished and settled. Wolf Ranch usually feels a little newer and more active. Both can work for similar buyers, but they usually do not land the same way in person." } },
+            { "@type": "Question", "name": "Is Wolf Ranch a good relocation area?", "acceptedAnswer": { "@type": "Answer", "text": "Usually yes. It is one of the easier north-side areas to understand because the value is pretty clear once you see it: newer, active, planned, and easy to use." } },
+            { "@type": "Question", "name": "What are the biggest tradeoffs that come with Wolf Ranch?", "acceptedAnswer": { "@type": "Answer", "text": "The biggest tradeoff is that it can feel more planned and less settled than some buyers want. If the newer, more active, planned feel is not a plus for you, it usually starts getting weaker." } },
+            { "@type": "Question", "name": "Why does Wolf Ranch keep coming up for north-side buyers?", "acceptedAnswer": { "@type": "Answer", "text": "Because it solves a specific problem well. It gives buyers a newer north-side neighborhood where the neighborhood itself feels like part of the value." } }
+          ]
+        },
+        buildBreadcrumbSchema([
+          { "@type": "ListItem", position: 1, name: "Home", item: "https://myrockhomes.com/" },
+          { "@type": "ListItem", position: 2, name: "Colorado Springs", item: "https://myrockhomes.com/colorado-springs-co-homes-for-sale" },
+          { "@type": "ListItem", position: 3, name: "Living in Wolf Ranch, Colorado Springs: Real Estate, Tradeoffs, and What It's Like", item: "https://myrockhomes.com/wolf-ranch-colorado-springs-real-estate/" },
+        ]),
+      ],
+      slug: "wolf-ranch-colorado-springs-real-estate",
+    });
+    const _injectedHtml = injectSeoHead(prerenderedShell, _seoBlock, "https://myrockhomes.com/wolf-ranch-colorado-springs-real-estate/");
+  
+    if (_injectedHtml.includes(PLACEHOLDER)) throw new Error("[prerender-all] FAIL: root still empty for wolf-ranch");
+    writeFileSync(resolve(serverPrerenderedDir, "wolf-ranch-colorado-springs-real-estate.html"), _injectedHtml, "utf-8");
+    writeFileSync(resolve(distPrerenderedDir, "wolf-ranch-colorado-springs-real-estate.html"), _injectedHtml, "utf-8");
+    console.log("[prerender-all] Done: wolf-ranch");
   }
 
   // --- interquest-colorado-springs (existing guide) ---

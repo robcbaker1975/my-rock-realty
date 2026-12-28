@@ -102,6 +102,7 @@ jobs:
           response_issues = []
           migrated_media_names = ["logo-256-q90_82c472ae.webp","favicon_e95ac291.png","rob-headshot_a6a8b976.jpg","og3-adjusted_cc925a31.png","hero-bg-1440-q70_ba90119e.webp","hero-bg-dyEKuHhWXn8eKxpjETtCvy.webp","workshop-section-Yp8jnnKmpb9X4Au9XRWi4s.webp","relocations-bg-KPyJJGfxXDepzsW2dzzYt2.webp","denver-rowhouses-hero_2f59d4ac.jpg","sloan-lake-denver-hero_e1c3d8f5.jpg","rino-denver-hero_c8e5f1a3.jpg","lohi-denver-hero_b7d4e9f2.jpg","cherry-creek-denver-hero_a3f1c2d5.jpg","platt-park-denver-hero_a4b1c2d3.jpg","highland-denver-hero_b5c6d7e8.jpg","wash-park-denver-hero_c8e2a1b4.jpg","central-park-denver-hero_d9f2a7b4.jpg"]
           media_issues = []
+          sitemap_assets = set()
           for url in urls:
               parts = urlsplit(url)
               assert parts.scheme == 'https' and parts.netloc == 'myrockhomes.com' and not parts.query
@@ -111,6 +112,7 @@ jobs:
                   continue
               page = Page()
               page.feed(body.decode('utf-8', errors='replace'))
+              sitemap_assets.update(page.assets)
               for name in migrated_media_names:
                   if name.encode() in body:
                       media_issues.append((parts.path, name))
@@ -171,6 +173,10 @@ jobs:
           status, kind, body = request('/colorado-mountain-road-hero.webp')
           assert status == 200 and kind.startswith('image/webp') and body
           print('PASS 4 restored owner asset checksums and existing local scenic asset')
+          for asset in sorted(sitemap_assets):
+              status, kind, body = request(asset)
+              assert status == 200 and body and 'text/html' not in kind, (asset, status, kind)
+          print(f'PASS {len(sitemap_assets)} local script/style assets referenced across sitemap HTML')
           print(f'Migrated media URLs still present in sitemap HTML: {len(media_issues)}')
           for issue in media_issues:
               print('MEDIA REVIEW', *issue)
