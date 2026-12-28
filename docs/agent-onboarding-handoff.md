@@ -1,0 +1,18 @@
+# Agent recruiting and onboarding — proposed internal handoff
+This is a **review-only** contract for coordination with Nexus, not a deployed CRM workflow, affiliation agreement, identity check, or authorization to provision. No credentials, personal applicant data, provider IDs or commercial terms belong in this repository.
+ 
+## Intake
+Use the existing website inquiry receipt (website-inquiry.v1), retaining source, form type, contact information, opt-in evidence and submitted details. Agent Lead Generation = recruiting; Agent Website Inquiry = agent_website (website-only, not an affiliation application). Coaching Intake remains coaching. The new agent_website category requires explicit mapping review before any Nexus integration. All categories remain manual review, never an outreach authorization.
+ 
+## Suggested internal stage mapping (Nexus must reconcile existing pipeline; do not create duplicates)
+1. Inquiry received / manual review — deduplicate by contact identity and preserve separate intent; do not overwrite customer records or permission.
+2. Broker conversation — confirm goals, fit, experience, source and contact preference. Website-only leads stay in separate service review, not affiliation.
+3. Due diligence — separately verify Colorado license, affiliation eligibility, applicable accesses and agreements. Self-reported form answers are not verification.
+4. Agreement review — approved business terms, supervisory responsibilities and documented authorization; no automated enrollment.
+5. Approved internal onboarding — assign a responsible broker and create a checklist only after approval: identity and license, applicable MLS and brokerage permissions, account least privilege, CRM user isolation, coaching plan, branding assets with usage rights, review service markets, approved terms and data access.
+6. Website preparation — confirm agent and brokerage identity, approved tier/add-ons, authorized branding and domain assignment. Validate profile using shared/agentWebsite.ts; use a synthetic isolated preview for feature testing. Never repurpose another broker's branding, contact data, IDX rights or lead ownership.
+7. Prelaunch acceptance — broker verifies branding, license disclosures, mobile layout, CRM destination, source and consent, deduplication, isolation, rollback and domain configuration. Separate explicit authorization for publishing, CRM credential setup, paid integrations, IDX or real messaging.
+8. Active support — coaching and review cadence; audit metrics, lead disposition and access periodically. On departure revoke access and reassign/retain records per approved agreements; website/domain transfer is handled according to written terms, not automatic.
+ 
+## Release gates
+No stage changes, duplicate pipeline creation, live imports, permission changes, outreach, site provisioning or deployment follow merely from submitting a website inquiry. CRM field mapping, exact lifecycle and native execution remain pending Nexus acceptance. Real license evidence and confidential onboarding documents belong in approved restricted systems, never a public website form or repository.

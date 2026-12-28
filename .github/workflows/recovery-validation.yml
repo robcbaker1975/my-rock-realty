@@ -284,6 +284,17 @@ jobs:
               res.read()
           finally:
               conn.close()
+          for path in ('/for-colorado-agents','/for-colorado-agents/'):
+              conn=http.client.HTTPConnection('127.0.0.1',18641,timeout=10)
+              try:
+                  conn.request('GET',path,headers={'X-Forwarded-Proto':'https','Host':'myrockhomes.com'})
+                  res=conn.getresponse()
+                  assert res.status==200 and res.getheader('X-Robots-Tag')=='noindex, nofollow, noarchive', path
+                  res.read()
+              finally:
+                  conn.close()
+          assert all('/for-colorado-agents' not in u for u in urls)
+          print('PASS unlisted recruiting route and server crawler protection')
           print('PASS synthetic preview allowlist, default-disabled gate, no provider scripts and POST rejection')
           assert not response_issues, 'Sitemap HTTP response issues require review'
           assert not issues, 'Sitemap canonical metadata issues require review'

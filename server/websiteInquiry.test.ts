@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { agentInquiryDetails, agentInquiryType, AGENT_INTERESTS } from "../shared/agentRecruiting";
 import { classifyWebsiteInquiry } from "../shared/websiteInquiry";
 import { FORM_VARIANTS } from "../client/src/lib/formVariants";
 import { formatLeadEvidence } from "./_core/leadEvidence";
@@ -28,6 +29,19 @@ describe("website manual-review inquiry routing contract", () => {
     expect(note).toContain("Requested package (not booked): 2 Showing Days");
     expect(note).toContain("manual review only");
     expect(note).toContain("Marketing SMS: Not collected");
+  });
+  it.each(AGENT_INTERESTS)("keeps agent interest %s review-only", (interest)=>{
+    const type=agentInquiryType(interest);
+    const note=formatLeadEvidence({name:"Synthetic",email:"qa@example.invalid",form_type:type,interests:agentInquiryDetails(interest,"Active Colorado license (self-reported)","Within 30 days")});
+    expect(classifyWebsiteInquiry(type)).toBe(interest==="Website support only"?"agent_website":"recruiting");
+    expect(note).toContain("manual review only");
+    expect(note).toContain("independent verification required");
+    expect(note).toContain(interest);
+    expect(FORM_VARIANTS.agent.smsConsent.marketing).toBe(false);
+  });
+  it("does not treat malformed applicant choices as approval",()=>{
+    expect(agentInquiryType("approve")).toBe("Agent Lead Generation");
+    expect(agentInquiryDetails("approve","verified","deploy").every(x=>x.endsWith("Not provided"))).toBe(true);
   });
   it("does not upgrade an unknown explicit type from a conflicting alias", () => {
     expect(classifyWebsiteInquiry("force send","selling")).toBe("unknown_review");

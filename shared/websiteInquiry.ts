@@ -13,6 +13,7 @@ const known: Record<string, string> = {
   "referral intake":"referral", "referral":"referral",
   "coaching intake":"coaching",
   "agent lead generation":"recruiting", "agent inquiry":"recruiting",
+  "agent website inquiry":"agent_website",
   "general relocation inquiry":"relocation", "relocating":"relocation",
   "general inquiry":"general", "land":"general"
 };

@@ -287,10 +287,10 @@ export const FORM_VARIANTS: Record<FormVariant, FormVariantConfig> = {
 
   agent: {
     form_type: "Agent Lead Generation",
-    title: "Join Our Team",
-    subtitle: "Interested in working with My Rock Realty? Tell us about yourself.",
-    submitLabel: "Send My Inquiry",
-    successMessage: "Thank you! We'll be in touch about opportunities with our team.",
+    title: "Start a Conversation",
+    subtitle: "Tell us about your market and what you would like to explore.",
+    submitLabel: "Request a Conversation",
+    successMessage: "Inquiry received. My Rock Realty will review your request. No affiliation, website or account has been created.",
     smsConsent: { transactional: true, marketing: false },
     fields: {
       phone: true,

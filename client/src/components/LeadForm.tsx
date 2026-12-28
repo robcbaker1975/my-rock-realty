@@ -22,6 +22,7 @@ import { useState, useRef, useId } from "react";
 import { trpc } from "@/lib/trpc";
 import { collectLeadMetadata } from "@/lib/leadMetadata";
 import { FORM_VARIANTS, type FormVariant } from "@/lib/formVariants";
+import { AGENT_INTERESTS, AGENT_LICENSE_STATES, AGENT_TIMELINES, agentInquiryType, agentInquiryDetails } from "../../../shared/agentRecruiting";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -104,6 +105,9 @@ export default function LeadForm({
   const [experienceLevel, setExperienceLevel] = useState("");
   const [coachingInterest, setCoachingInterest] = useState("");
   const [marketsOfInterest, setMarketsOfInterest] = useState("");
+  const [agentInterest, setAgentInterest] = useState("");
+  const [agentLicense, setAgentLicense] = useState("");
+  const [agentTimeline, setAgentTimeline] = useState("");
 
   // SMS consent state
   const [smsTransactionalConsent, setSmsTransactionalConsent] = useState(false);
@@ -159,18 +163,21 @@ export default function LeadForm({
     if (coachingInterest) interests.push(`Coaching Interest: ${coachingInterest}`);
     if (marketsOfInterest) interests.push(`Markets of Interest: ${marketsOfInterest}`);
 
+    if (variant === "agent") interests.push(...agentInquiryDetails(agentInterest,agentLicense,agentTimeline));
+    const formType = variant === "agent" ? agentInquiryType(agentInterest) : config.form_type;
+
     // Build the full payload including hidden source-aware fields
     const payload = {
       name,
       email,
       phone: phone || undefined,
-      type: config.form_type,
+      type: formType,
       interests,
       message: message || undefined,
       source,
       // Hidden attribution fields — packed into the message for v1 email delivery
       // In a future GHL direct integration pass, these will map to GHL contact fields
-      form_type: config.form_type,
+      form_type: formType,
       ...meta,
       // SMS consent values — only included when the variant shows the respective checkbox
       smsTransactionalConsent: config.smsConsent.transactional ? smsTransactionalConsent : undefined,
@@ -472,6 +479,25 @@ export default function LeadForm({
         </div>
       )}
 
+      {variant === "agent" && (
+        <>
+          {([
+            ["agent-interest","What would you like to explore?",AGENT_INTERESTS,agentInterest,setAgentInterest],
+            ["agent-license","License status",AGENT_LICENSE_STATES,agentLicense,setAgentLicense],
+            ["agent-timeline","When would you like to talk?",AGENT_TIMELINES,agentTimeline,setAgentTimeline],
+          ] as const).map(([key,label,choices,value,setValue]) => (
+            <div key={key} className="flex flex-col gap-1">
+              <Label htmlFor={`${formId}-${key}`}>{label}</Label>
+              <select id={`${formId}-${key}`} className="min-h-12 w-full rounded-md border border-input bg-white px-3 text-base text-charcoal" value={value} onChange={e=>setValue(e.target.value)}>
+                <option value="">Select an option (optional)</option>
+                {choices.map(choice => <option key={choice}>{choice}</option>)}
+              </select>
+            </div>
+          ))}
+          <p className={`text-sm ${dark ? "text-cream/80" : "text-charcoal/70"}`}>Please do not send license documents, credentials, client records or financial information here.</p>
+        </>
+      )}
+
       {/* Coaching / Agent: Experience Level */}
       {f.experienceLevel && (
         <div className="flex flex-col gap-1">
@@ -510,6 +536,7 @@ export default function LeadForm({
           <Label htmlFor={`${formId}-markets`}>Markets of Interest</Label>
           <Input
             id={`${formId}-markets`}
+            maxLength={200}
             type="text"
             value={marketsOfInterest}
             onChange={e => setMarketsOfInterest(e.target.value)}

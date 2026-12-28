@@ -82,6 +82,13 @@ async function startServer() {
   });
   // ── End security headers ─────────────────────────────────────────────────────
 
+  // This is an intentionally unlisted public-by-link recruiting page, not a private login.
+  // Apply before SPA fallback, including non-JavaScript crawlers.
+  app.use((req,res,next)=>{
+    if (/^\/for-colorado-agents\/?$/i.test(req.path)) res.setHeader("X-Robots-Tag","noindex, nofollow, noarchive");
+    next();
+  });
+
   // Reserved, local-only synthetic website previews. Do not load the brokerage
   // SPA shell (which contains real provider scripts) for this namespace.
   app.all(/^\/__agent-preview(?:\/.*)?$/, (req, res) => {

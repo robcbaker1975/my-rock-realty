@@ -139,6 +139,28 @@ try {
     assert.ok(lastIntakeBody.includes(type)&&lastIntakeBody.includes("Requested package (not booked): 2 Showing Days")&&lastIntakeBody.includes("Synthetic Denver"),lastIntakeBody);
     console.log("PASS",path,"package selection, attribution, mobile and duplicate-safe synthetic inquiry");
   }
+  for (const [interest,type] of [["Brokerage affiliation","Agent Lead Generation"],["Website support only","Agent Website Inquiry"]]) {
+    await size(390,844);await goto("/for-colorado-agents");
+    const f='[data-inquiry-form="agent"] form';
+    await waitFor("!!document.querySelector("+JSON.stringify(f)+")","agent inquiry");
+    assert.ok(await ev("document.querySelector('meta[name=robots]').content.includes('noindex')"));
+    assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth+1"));
+    await click('a[href="#agent-inquiry"]');
+    const setSelect=(id,value)=>ev("(()=>{const e=document.querySelector('select[id$="+id+"]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,"+JSON.stringify(value)+");e.dispatchEvent(new Event('change',{bubbles:true}));})()");
+    await setSelect("agent-interest",interest);
+    await setSelect("agent-license","Active Colorado license (self-reported)");
+    await setSelect("agent-timeline","Within 30 days");
+    await fill(f+" input[type=text]","Synthetic Agent");
+    await fill(f+" input[type=email]","agent@example.invalid");
+    await fill(f+" input[id$=markets]","Synthetic Denver");
+    const before=intakeRequests;mockSuccess=true;
+    await ev("(()=>{const f=document.querySelector("+JSON.stringify(f)+");f.requestSubmit();f.requestSubmit();})()");
+    await waitFor("!!document.querySelector('[data-inquiry-form] [role=status]')","mock agent receipt");
+    assert.equal(intakeRequests-before,1);
+    assert.ok(lastIntakeBody.includes(type)&&lastIntakeBody.includes(interest)&&lastIntakeBody.includes("independent verification required")&&lastIntakeBody.includes("Synthetic Denver"),lastIntakeBody);
+    assert.ok(await ev("document.querySelector('[data-inquiry-form] [role=status]').textContent.includes('No affiliation')"));
+    console.log("PASS agent inquiry",interest,"mobile, separate classification, duplicate-safe and no provisioning");
+  }
   for (const [slug,tier,feature,excluded,width,height] of [
     ["myrock-agent","growth","idxSearch","referral",390,844],
     ["alternate-brand","starter","referral","idxSearch",1440,900]
