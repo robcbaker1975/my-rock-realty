@@ -6,7 +6,10 @@ import superjson from "superjson";
 import App from "./App";
 import "./index.css";
 
-const queryClient = new QueryClient();
+import { captureLandingAttribution } from "./lib/leadMetadata";
+
+captureLandingAttribution();
+const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
 
 // Clear the retired template's cached user record when possible. The public
 // website does not rely on browser storage to decide anyone's eligibility.

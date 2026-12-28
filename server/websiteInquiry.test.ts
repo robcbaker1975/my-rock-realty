@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { createInquiryReceiptGuard } from "./_core/inquiryReceipt";
+import { readAttribution } from "../client/src/lib/leadMetadata";
 import { agentInquiryDetails, agentInquiryType, AGENT_INTERESTS } from "../shared/agentRecruiting";
 import { classifyWebsiteInquiry } from "../shared/websiteInquiry";
 import { FORM_VARIANTS } from "../client/src/lib/formVariants";
@@ -52,5 +54,51 @@ describe("website manual-review inquiry routing contract", () => {
     expect(note).toContain("manual review only");
     expect(note).toContain("not verified");
     expect(note).toContain("Checkbox selected without a phone");
+  });
+});
+
+describe("website receipt and attribution safeguards",()=>{
+  const d={name:"Synthetic",email:"qa@example.invalid",interests:[]};
+  it("keeps one server receipt across simultaneous submissions and exact replays",async()=>{
+    const guard=createInquiryReceiptGuard();
+    const send=vi.fn(async()=>({success:true}));
+    await Promise.all([guard({...d,timestamp:"one"},send),guard({...d,timestamp:"two"},send)]);
+    await guard(d,send);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+  it("holds uncertain writes without retries and permits a new attempt only after expiry",async()=>{
+    let time=1000;const guard=createInquiryReceiptGuard({now:()=>time,ttlMs:100,maxEntries:2});
+    const send=vi.fn().mockRejectedValue(new Error("uncertain"));
+    expect(await guard(d,send)).toEqual({success:false});time+=99;
+    expect(await guard(d,send)).toEqual({success:false});
+    expect(send).toHaveBeenCalledTimes(1);time++;
+    await guard(d,send);expect(send).toHaveBeenCalledTimes(2);
+  });
+  it("holds new work at capacity instead of evicting a pending claim",async()=>{
+    let resolve!:(v:{success:boolean})=>void;
+    const guard=createInquiryReceiptGuard({maxEntries:1});
+    const send=vi.fn(()=>new Promise<{success:boolean}>(r=>{resolve=r;}));
+    const pending=guard(d,send);
+    await Promise.resolve();
+    expect(await guard({...d,email:"other@example.invalid"},send)).toEqual({success:false});
+    expect(send).toHaveBeenCalledTimes(1);resolve({success:true});await pending;
+  });
+  it("treats a materially changed inquiry as distinct",async()=>{
+    const guard=createInquiryReceiptGuard();
+    const send=vi.fn(async()=>({success:true}));
+    await guard(d,send);await guard({...d,message:"new question"},send);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+  it("strips URL queries, credentials, fragments and external referrer paths",()=>{
+    const result=readAttribution("https://user:secret@myrockhomes.com/selling?utm_source=partner&utm_campaign=winter&token=private#private","https://example.invalid/secret?private=1");
+    expect(result).toEqual({page_url:"https://myrockhomes.com/selling",referrer:"https://example.invalid",utm_source:"partner",utm_medium:"",utm_campaign:"winter"});
+  });
+  it("retains receipt and campaign attribution with a single received timestamp",()=>{
+    const note=formatLeadEvidence({...d,receiptId:"qa-receipt",serverReceivedAt:"2026-12-27T12:00:00Z",landing_page:"https://myrockhomes.com/?secret=hidden",landing_utm_campaign:"winter\nforged",landing_referrer:"https://example.invalid/private"});
+    expect(note).toContain("Website receipt ID: qa-receipt");
+    expect(note).toContain("Server received: 2026-12-27T12:00:00Z");
+    expect(note).toContain("Landing UTM Campaign: winter forged");
+    expect(note).not.toContain("secret=hidden");
+    expect(note).not.toContain("/private");
   });
 });

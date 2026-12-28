@@ -10,6 +10,9 @@ export interface ContactFormData {
   form_type?: string;
   interests: string[];
   message?: string;
+  // Server-owned receipt metadata (never accepted as public input).
+  receiptId?: string;
+  serverReceivedAt?: string;
   // Attribution fields
   source?: string;
   page_url?: string;
@@ -18,6 +21,11 @@ export interface ContactFormData {
   utm_medium?: string;
   utm_campaign?: string;
   referrer?: string;
+  landing_page?: string;
+  landing_referrer?: string;
+  landing_utm_source?: string;
+  landing_utm_medium?: string;
+  landing_utm_campaign?: string;
   timestamp?: string;
   // Reported checkbox evidence only; not permission to initiate outreach.
   smsTransactionalConsent?: boolean; // MRR Transactional SMS Consent
@@ -93,7 +101,8 @@ export async function sendContactEmail(data: ContactFormData): Promise<ContactRe
         },
       });
 
-      const text = buildEmailBody(data);
+      // A partial or uncertain provider write needs reconciliation, even when SMTP accepts.
+      const text = buildEmailBody(data) + "\n\nCRM capture outcome: " + ghlDiag.status + (["partial","error","failed"].includes(ghlDiag.status) ? " — reconcile before any retry or release." : " — review only.");
       const result = await transporter.sendMail({
         from: `"My Rock Realty" <${smtpUser}>`,
         to: recipientEmails,

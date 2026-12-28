@@ -61,6 +61,19 @@ describe("contact.submit", () => {
     })).rejects.toThrow("We could not confirm receipt");
   });
 
+  it("coalesces exact concurrent and replayed calls without accepting a browser receipt ID",async()=>{
+    const caller=appRouter.createCaller(createPublicContext());
+    const input={name:"Synthetic Duplicate",email:"duplicate@example.invalid",interests:[],timestamp:"one",receiptId:"forged-id"};
+    const before=vi.mocked(sendContactEmail).mock.calls.length;
+    const values=await Promise.all([caller.contact.submit(input),caller.contact.submit({...input,timestamp:"two"})]);
+    expect(values).toEqual([{success:true},{success:true}]);
+    expect(await caller.contact.submit({...input,timestamp:"three"})).toEqual({success:true});
+    expect(vi.mocked(sendContactEmail).mock.calls.length-before).toBe(1);
+    const payload=vi.mocked(sendContactEmail).mock.calls.at(-1)![0];
+    expect(payload.receiptId).toMatch(/^[a-f0-9-]{36}$/);
+    expect(payload.receiptId).not.toBe("forged-id");
+    expect(payload.serverReceivedAt).toBeDefined();
+  });
   it("rejects submission without a name", async () => {
     const ctx = createPublicContext();
     const caller = appRouter.createCaller(ctx);

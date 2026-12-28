@@ -85,6 +85,7 @@ describe("independent contact delivery acknowledgement", () => {
     expect(email.html).toContain("&lt;img src=x&gt;");
     expect(email.html).not.toContain("<img");
     expect(email.text).toContain("Marketing SMS: Not granted");
+    expect(email.text).toContain("CRM capture outcome: partial — reconcile before any retry or release.");
     expect(email.subject).not.toMatch(/[\r\n]/);
   });
   it("never falls back to an unconfigured recipient", async () => {

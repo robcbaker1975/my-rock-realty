@@ -13,6 +13,8 @@ describe("controlled CRM intake", () => {
     mockedFetch.mockReset();
     vi.stubGlobal("fetch", mockedFetch);
     vi.stubEnv("GHL_WEBSITE_CAPTURE_APPROVED", "true");
+    vi.stubEnv("GHL_WEBSITE_AUTOMATION_ISOLATION_APPROVED", "true");
+    vi.stubEnv("GHL_WEBSITE_APPROVED_LOCATION_ID", "qa-location");
     vi.stubEnv("GHL_API_BASE_URL", "https://services.leadconnectorhq.com");
     vi.stubEnv("GHL_API_KEY", "synthetic-only");
     vi.stubEnv("GHL_LOCATION_ID", "qa-location");
@@ -22,9 +24,13 @@ describe("controlled CRM intake", () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-  it.each([["GHL_WEBSITE_CAPTURE_APPROVED","false"],["GHL_WEBSITE_NOTE_USER_ID",""],["GHL_API_BASE_URL","https://qa.example.invalid"]])("holds invalid %s", async (key, value) => {
+  it.each([["GHL_WEBSITE_CAPTURE_APPROVED","false"],["GHL_WEBSITE_AUTOMATION_ISOLATION_APPROVED","false"],["GHL_WEBSITE_APPROVED_LOCATION_ID","wrong-location"],["GHL_WEBSITE_NOTE_USER_ID",""],["GHL_API_BASE_URL","https://qa.example.invalid"]])("holds invalid %s", async (key, value) => {
     vi.stubEnv(key, value);
     expect((await sendToGHL(data)).status).toBe("skipped");
+    expect(mockedFetch).not.toHaveBeenCalled();
+  });
+  it("holds unknown categories even with CRM credentials",async()=>{
+    expect((await sendToGHL({...data,form_type:"unrecognized"})).status).toBe("skipped");
     expect(mockedFetch).not.toHaveBeenCalled();
   });
   it.each(Object.values(FORM_VARIANTS).map(v => v.form_type))("captures evidence for %s without routing", async form_type => {

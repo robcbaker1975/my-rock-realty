@@ -161,6 +161,19 @@ try {
     assert.ok(await ev("document.querySelector('[data-inquiry-form] [role=status]').textContent.includes('No affiliation')"));
     console.log("PASS agent inquiry",interest,"mobile, separate classification, duplicate-safe and no provisioning");
   }
+  await size(390,844);
+  await send("Page.navigate",{url:base+"/join-us?utm_source=qa-partner&utm_campaign=qa-campaign&token=not-for-intake"});
+  const jf='[data-inquiry-form="agent"] form';
+  await waitFor("!!document.querySelector("+JSON.stringify(jf)+")","public Join Us shared form");
+  assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth+1"));
+  await fill(jf+" input[type=text]","Synthetic Join Us");
+  await fill(jf+" input[type=email]","join@example.invalid");
+  const beforeJoin=intakeRequests;mockSuccess=true;
+  await ev("(()=>{const f=document.querySelector("+JSON.stringify(jf)+");f.requestSubmit();f.requestSubmit();})()");
+  await waitFor("!!document.querySelector('[data-inquiry-form] [role=status]')","mock Join Us receipt");
+  assert.equal(intakeRequests-beforeJoin,1);
+  assert.ok(lastIntakeBody.includes("Join Us")&&lastIntakeBody.includes("landing_utm_campaign")&&lastIntakeBody.includes("qa-campaign")&&!lastIntakeBody.includes("not-for-intake"),lastIntakeBody);
+  console.log("PASS public Join Us common intake and privacy-preserving campaign attribution");
   for (const [slug,tier,feature,excluded,width,height] of [
     ["myrock-agent","growth","idxSearch","referral",390,844],
     ["alternate-brand","starter","referral","idxSearch",1440,900]

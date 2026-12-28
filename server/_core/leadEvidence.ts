@@ -9,6 +9,14 @@ function safeLocation(value?: string): string | undefined {
     return url.origin + url.pathname;
   } catch { return undefined; }
 }
+// Attribution is reported evidence, not trusted instructions. Keep metadata on one line.
+function oneLine(value: string): string {
+  return value.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g," ").trim().slice(0,2048);
+}
+function referrerOrigin(value?:string):string|undefined {
+  const location=safeLocation(value);
+  return location ? new URL(location).origin : undefined;
+}
 function reportedConsent(value: boolean | undefined, phone?: string) {
   if (value === undefined) return "Not collected";
   if (!value) return "Not granted";
@@ -18,6 +26,7 @@ export function formatLeadEvidence(data: ContactFormData): string {
   const lines = [
     "WEBSITE INQUIRY — REVIEW BEFORE AUTOMATED OUTREACH",
     `Intake schema: ${WEBSITE_INQUIRY_VERSION}`,
+    `Website receipt ID: ${data.receiptId || "Not assigned (legacy/direct test)"}`,
     `Inquiry category (reported): ${classifyWebsiteInquiry(data.form_type, data.type)}`,
     "Release: manual review only; no CRM stage or campaign authorization.",
     `Form Type: ${data.form_type || data.type || "General Inquiry"}`,
@@ -25,14 +34,16 @@ export function formatLeadEvidence(data: ContactFormData): string {
     `Transactional SMS: ${reportedConsent(data.smsTransactionalConsent, data.phone)}`,
     `Marketing SMS: ${reportedConsent(data.smsMarketingConsent, data.phone)}`,
     "DNC and channel eligibility: not verified by this form.",
-    `Server received: ${new Date().toISOString()}`,
+    `Server received: ${data.serverReceivedAt || new Date().toISOString()}`,
   ];
   const fields = [
     ["Source", data.source], ["Page URL", safeLocation(data.page_url)], ["Page title", data.page_title],
     ["UTM Source", data.utm_source], ["UTM Medium", data.utm_medium], ["UTM Campaign", data.utm_campaign],
-    ["Referrer", safeLocation(data.referrer)], ["Browser submitted (reported)", data.timestamp],
+    ["Referrer origin", referrerOrigin(data.referrer)], ["Browser submitted (reported)", data.timestamp],
+    ["Landing page (reported)",safeLocation(data.landing_page)], ["Landing referrer origin",referrerOrigin(data.landing_referrer)],
+    ["Landing UTM Source",data.landing_utm_source], ["Landing UTM Medium",data.landing_utm_medium], ["Landing UTM Campaign",data.landing_utm_campaign],
   ];
-  for (const [label, value] of fields) if (value) lines.push(`${label}: ${value}`);
+  for (const [label, value] of fields) if (value) lines.push(`${label}: ${oneLine(value)}`);
   if (data.interests?.length) lines.push("", "Form details:", ...data.interests);
   if (data.message) lines.push("", "Message:", data.message);
   return lines.join("\n");

@@ -5,6 +5,7 @@ import { publicProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { sendContactEmail } from "./contact";
+import { deliverWebsiteInquiry } from "./_core/inquiryReceipt";
 
 /**
  * contactInputSchema
@@ -36,6 +37,11 @@ const contactInputSchema = z.object({
   utm_medium: z.string().max(300).optional(),   // UTM medium param
   utm_campaign: z.string().max(300).optional(), // UTM campaign param
   referrer: z.string().max(2048).optional(),     // HTTP referrer
+  landing_page: z.string().max(2048).optional(),
+  landing_referrer: z.string().max(2048).optional(),
+  landing_utm_source: z.string().max(300).optional(),
+  landing_utm_medium: z.string().max(300).optional(),
+  landing_utm_campaign: z.string().max(300).optional(),
   timestamp: z.string().max(300).optional(),    // ISO 8601 submission timestamp
 
   // Reported checkbox evidence only; not permission to initiate outreach.
@@ -60,7 +66,7 @@ export const appRouter = router({
     submit: publicProcedure
       .input(contactInputSchema)
       .mutation(async ({ input }) => {
-        const result = await sendContactEmail(input);
+        const result = await deliverWebsiteInquiry(input, sendContactEmail);
         if (!result.success) {
           throw new TRPCError({
             code: "SERVICE_UNAVAILABLE",

@@ -5,6 +5,7 @@
  */
 import type { ContactFormData } from "../contact";
 import { escapeLeadHtml, formatLeadEvidence } from "./leadEvidence";
+import { classifyWebsiteInquiry } from "../../shared/websiteInquiry";
 const GHL_API_VERSION = "2021-07-28";
 const EXPECTED_ORIGIN = "https://services.leadconnectorhq.com";
 export type GHLDiag =
@@ -20,11 +21,16 @@ export async function sendToGHL(data: ContactFormData): Promise<GHLDiag> {
   if (process.env.GHL_WEBSITE_CAPTURE_APPROVED !== "true") {
     return { status: "skipped", reason: "Website CRM capture is held pending approval" };
   }
+  // A contact upsert itself can trigger remote workflows. A separately verified,
+  // exact location and automation-isolation approval are mandatory.
+  if(process.env.GHL_WEBSITE_AUTOMATION_ISOLATION_APPROVED !== "true" || classifyWebsiteInquiry(data.form_type,data.type)==="unknown_review") {
+    return {status:"skipped",reason:"CRM automation isolation or inquiry category not approved"};
+  }
   const apiBaseUrl = (process.env.GHL_API_BASE_URL || "").replace(/\/$/, "");
   const apiKey = process.env.GHL_API_KEY || "";
   const locationId = process.env.GHL_LOCATION_ID || "";
   const noteUserId = process.env.GHL_WEBSITE_NOTE_USER_ID || "";
-  if (apiBaseUrl !== EXPECTED_ORIGIN || !apiKey || !validId(locationId) || !validId(noteUserId)) {
+  if (apiBaseUrl !== EXPECTED_ORIGIN || !apiKey || !validId(locationId) || locationId !== process.env.GHL_WEBSITE_APPROVED_LOCATION_ID || !validId(noteUserId)) {
     return { status: "skipped", reason: "Approved CRM configuration is incomplete" };
   }
   const [firstName, ...parts] = data.name.trim().split(/\s+/);
