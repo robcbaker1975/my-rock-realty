@@ -1,10 +1,10 @@
 /**
  * Markdown Component
  *
- * A template-ready markdown renderer using Streamdown with:
- * - Shiki syntax highlighting for code blocks (via @streamdown/code)
- * - Mermaid diagram support (via @streamdown/mermaid)
- * - Line numbers on code blocks (built-in to Streamdown 2.x)
+ * A template-ready markdown renderer using the pinned Streamdown renderer with:
+ * - Shiki syntax highlighting for code blocks (using the built-in renderer)
+ * - Mermaid diagram support (using the built-in renderer)
+ * - Line numbers on code blocks
  * - Fine-grained control over each element via components prop
  * - Memoized for optimal performance during streaming
  *
@@ -16,7 +16,7 @@
  *
  * Installation:
  * ```bash
- * pnpm add streamdown @streamdown/code @streamdown/mermaid
+ * pnpm add streamdown
  * ```
  *
  * Basic Usage:
@@ -47,7 +47,7 @@
  *
  * Streaming Mode (for AI chat):
  * ```tsx
- * <Markdown mode="streaming" isAnimating={isStreaming}>
+ * <Markdown isAnimating={isStreaming}>
  *   {streamingContent}
  * </Markdown>
  * ```
@@ -63,8 +63,6 @@
 
 import { memo, type ReactNode, type ComponentProps } from "react";
 import { Streamdown } from "streamdown";
-import { code } from "@streamdown/code";
-import { mermaid } from "@streamdown/mermaid";
 import { cn } from "@/lib/utils";
 
 // ============================================================================
@@ -166,13 +164,9 @@ const components = {
 // MARKDOWN COMPONENT
 // ============================================================================
 
-type MarkdownProps = Omit<ComponentProps<typeof Streamdown>, "components" | "plugins"> & {
+type MarkdownProps = Omit<ComponentProps<typeof Streamdown>, "components"> & {
   /** Override specific element renderers */
   components?: Partial<typeof components>;
-  /** Enable/disable code syntax highlighting (default: true) */
-  enableCode?: boolean;
-  /** Enable/disable mermaid diagrams (default: true) */
-  enableMermaid?: boolean;
 };
 
 /**
@@ -192,7 +186,7 @@ type MarkdownProps = Omit<ComponentProps<typeof Streamdown>, "components" | "plu
  *
  * @example
  * // Streaming mode for AI chat
- * <Markdown mode="streaming" isAnimating={isLoading}>
+ * <Markdown isAnimating={isLoading}>
  *   {streamingResponse}
  * </Markdown>
  */
@@ -202,22 +196,12 @@ export const Markdown = memo(function Markdown({
   components: customComponents,
   shikiTheme = ["github-light", "github-dark"],
   controls = true,
-  enableCode = true,
-  enableMermaid = true,
   ...props
 }: MarkdownProps) {
-  // Build plugins object based on what's enabled
-  // @see https://streamdown.ai/docs/code-blocks
-  // @see https://streamdown.ai/docs/mermaid
-  const plugins: Record<string, unknown> = {};
-  if (enableCode) plugins.code = code;
-  if (enableMermaid) plugins.mermaid = mermaid;
-
   return (
     <Streamdown
       className={cn("text-foreground leading-relaxed", className)}
       components={{ ...components, ...customComponents }}
-      plugins={plugins}
       shikiTheme={shikiTheme}
       controls={controls}
       {...props}

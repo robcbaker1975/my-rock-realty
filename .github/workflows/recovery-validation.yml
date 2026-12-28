@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/recovery-validation.yml'
       - 'server/**'
+      - 'client/src/components/AIChatBox.tsx'
+      - 'client/src/components/Markdown.tsx'
 permissions:
   contents: read
 jobs:
