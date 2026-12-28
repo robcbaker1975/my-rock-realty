@@ -310,7 +310,7 @@
     <loc>https://myrockhomes.com/buying-a-home-colorado/</loc>
   </url>
   <url>
-    <loc>https://myrockhomes.com/buying-remotely/</loc>
+    <loc>https://myrockhomes.com/military-relocation/buying-remotely/</loc>
   </url>
   <url>
     <loc>https://myrockhomes.com/colorado-home-buying-workshop</loc>
@@ -320,9 +320,6 @@
   </url>
   <url>
     <loc>https://myrockhomes.com/selling-a-home-in-colorado/</loc>
-  </url>
-  <url>
-    <loc>https://myrockhomes.com/veterans-buying-colorado/</loc>
   </url>
 
   <!-- Military / Relocation -->
@@ -377,6 +374,6 @@
 
   <!-- Market Reports -->
   <url>
-    <loc>https://myrockhomes.com/denver-real-estate-market-report-2025/</loc>
+    <loc>https://myrockhomes.com/blog/denver-real-estate-market-report-2025/</loc>
   </url>
 </urlset>

@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/recovery-validation.yml'
       - 'server/**'
+      - 'scripts/**'
+      - 'client/src/App.tsx'
       - 'client/public/sitemap.xml'
       - 'client/src/components/AIChatBox.tsx'
       - 'client/src/components/Markdown.tsx'
@@ -68,11 +70,21 @@ jobs:
           from html.parser import HTMLParser
 
           class Page(HTMLParser):
-              canonical = None
+              def __init__(self):
+                  super().__init__()
+                  self.canonicals = []
+                  self.assets = []
+                  self.has_h1 = False
               def handle_starttag(self, tag, attrs):
                   attrs = dict(attrs)
                   if tag == 'link' and attrs.get('rel') == 'canonical':
-                      self.canonical = attrs.get('href')
+                      self.canonicals.append(attrs.get('href'))
+                  if tag == 'h1':
+                      self.has_h1 = True
+                  if tag == 'script' or (tag == 'link' and attrs.get('rel') in ('stylesheet', 'modulepreload')):
+                      path = attrs.get('src') if tag == 'script' else attrs.get('href')
+                      if path and path.startswith('/assets/'):
+                          self.assets.append(path)
 
           def request(path, method='GET'):
               conn = http.client.HTTPConnection('127.0.0.1', 18641, timeout=10)
@@ -98,14 +110,51 @@ jobs:
                   continue
               page = Page()
               page.feed(body.decode('utf-8', errors='replace'))
-              if page.canonical != url:
-                  issues.append((parts.path, page.canonical))
+              if page.canonicals != [url]:
+                  issues.append((parts.path, page.canonicals))
           print(f'{len(urls) - len(response_issues)}/{len(urls)} sitemap URLs returned HTTP 200 HTML')
           for issue in response_issues:
               print('HTTP REVIEW', *issue)
           print(f'Canonical metadata mismatches: {len(issues)}')
           for issue in issues:
               print('CANONICAL REVIEW', *issue)
+          repaired = {
+              '/buying-a-home-colorado/',
+              '/selling-a-home-in-colorado/',
+              '/military-relocation/buying-remotely/',
+              '/military-relocation/veterans-buying-colorado/',
+              '/interquest-colorado-springs/',
+              '/blog/denver-real-estate-market-report-2025/',
+          }
+          assert repaired.issubset({urlsplit(u).path for u in urls})
+          assets = set()
+          for path in sorted(repaired):
+              status, kind, body = request(path)
+              page = Page()
+              page.feed(body.decode('utf-8', errors='replace'))
+              assert status == 200 and page.has_h1 and page.canonicals == ['https://myrockhomes.com' + path] and page.assets, path
+              assert b'<div id="root"></div>' not in body, path
+              assets.update(page.assets)
+          for asset in sorted(assets):
+              status, kind, body = request(asset)
+              assert status == 200 and body and 'text/html' not in kind, (asset, status, kind)
+          print(f'PASS {len(repaired)} repaired pages with populated HTML and {len(assets)} available local build assets')
+          aliases = {
+              '/buying-remotely': '/military-relocation/buying-remotely/',
+              '/veterans-buying-colorado': '/military-relocation/veterans-buying-colorado/',
+              '/denver-real-estate-market-report-2025': '/blog/denver-real-estate-market-report-2025/',
+          }
+          for alias, target in aliases.items():
+              for suffix in ('', '/'):
+                  conn = http.client.HTTPConnection('127.0.0.1', 18641, timeout=10)
+                  try:
+                      conn.request('GET', alias + suffix + '?utm_source=synthetic', headers={'X-Forwarded-Proto': 'https', 'Host': 'myrockhomes.com'})
+                      response = conn.getresponse()
+                      assert response.status == 301 and response.getheader('Location') == target + '?utm_source=synthetic', alias
+                      response.read()
+                  finally:
+                      conn.close()
+          print('PASS 6 legacy URL redirects preserving attribution')
           status, kind, body = request('/api/chat', 'POST')
           assert status == 410 and 'application/json' in kind, (status, kind)
           print('PASS retired chat route (410)')
@@ -113,4 +162,5 @@ jobs:
           assert status == 200
           print('No lead submissions, live provider requests or credentials.')
           assert not response_issues, 'Sitemap HTTP response issues require review'
+          assert not issues, 'Sitemap canonical metadata issues require review'
           PY

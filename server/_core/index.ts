@@ -134,6 +134,20 @@ async function startServer() {
     res.redirect(301, "/military-relocation/us-air-force-academy/")
   );
 
+  // Preserve historic public links and attribution while routing to canonical pages.
+  const legacyPageAliases = [
+    ["/buying-remotely", "/military-relocation/buying-remotely/"],
+    ["/veterans-buying-colorado", "/military-relocation/veterans-buying-colorado/"],
+    ["/denver-real-estate-market-report-2025", "/blog/denver-real-estate-market-report-2025/"],
+  ] as const;
+  for (const [alias, canonical] of legacyPageAliases) {
+    app.get([alias, alias + "/"], (req, res) => {
+      const queryStart = req.originalUrl.indexOf("?");
+      const query = queryStart === -1 ? "" : req.originalUrl.slice(queryStart);
+      res.redirect(301, canonical + query);
+    });
+  }
+
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);
   // The unused template chat is retired pending an authenticated replacement.

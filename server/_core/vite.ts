@@ -1627,6 +1627,25 @@ export function serveStatic(app: Express) {
       res.sendFile(path.resolve(distPath, "index.html"));
     }
   });
+  // Serve the existing public guide pages with their generated SEO HTML.
+  const recoveredGuideRoutes = [
+    ["/buying-a-home-colorado", "buying-a-home-colorado.html"],
+    ["/selling-a-home-in-colorado", "selling-a-home-in-colorado.html"],
+    ["/military-relocation/buying-remotely", "buying-remotely.html"],
+    ["/interquest-colorado-springs", "interquest-colorado-springs.html"],
+  ] as const;
+  for (const [url, artifact] of recoveredGuideRoutes) {
+    app.get([url, url + "/"], (_req, res) => {
+      const generated = path.resolve(import.meta.dirname, "prerendered", artifact);
+      const source = path.resolve(process.cwd(), "server/prerendered", artifact);
+      const prerendered = fs.existsSync(generated) ? generated : source;
+      if (fs.existsSync(prerendered)) {
+        res.sendFile(prerendered);
+      } else {
+        res.sendFile(path.resolve(distPath, "index.html"));
+      }
+    });
+  }
   app.use(express.static(distPath));
 
   // fall through to index.html if the file doesn't exist

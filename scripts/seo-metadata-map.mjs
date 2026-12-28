@@ -974,11 +974,11 @@ export const SEO_METADATA_MAP = {
     title: "Denver Real Estate Market Report 2025 | My Rock Realty",
     description:
       "The 2025 Denver real estate market report. My Rock Realty covers pricing trends, inventory, and what buyers and sellers need to know about the Denver market.",
-    canonical: "https://myrockhomes.com/denver-real-estate-market-report-2025/",
+    canonical: "https://myrockhomes.com/blog/denver-real-estate-market-report-2025/",
     pageType: "guide",
     breadcrumbs: [
       { "@type": "ListItem", position: 1, name: "Home", item: "https://myrockhomes.com/" },
-      { "@type": "ListItem", position: 2, name: "Denver Market Report 2025", item: "https://myrockhomes.com/denver-real-estate-market-report-2025/" },
+      { "@type": "ListItem", position: 2, name: "Denver Market Report 2025", item: "https://myrockhomes.com/blog/denver-real-estate-market-report-2025/" },
     ],
   },
   "colorado-home-buying-workshop": {
