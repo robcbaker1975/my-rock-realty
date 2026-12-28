@@ -10,9 +10,7 @@ import SeoHead from "@/components/seo/SeoHead";
 import Navbar from "@/components/Navbar";
 import { buildFAQPageSchema } from "@/lib/seo/schema";
 import { motion } from "framer-motion";
-import { trpc } from "@/lib/trpc";
-import { collectLeadMetadata } from "@/lib/leadMetadata";
-import { toast } from "sonner";
+import ClientInquiryForm from "@/components/ClientInquiryForm";
 import {
   ArrowRight,
   Shield,
@@ -27,9 +25,6 @@ import {
   Video,
   Map,
   ClipboardList,
-  Send,
-  Loader2,
-  CheckCircle,
 } from "lucide-react";
 
 const DENVER_HERO_BG = "/colorado-mountain-road-hero.webp";
@@ -222,42 +217,6 @@ function LinkCard({ label, sub, href }: { label: string; sub: string; href: stri
 
 export default function MilitaryRelocation() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const [submitted, setSubmitted] = useState(false);
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    message: "",
-  });
-
-  const contactMutation = trpc.contact.submit.useMutation({
-    onSuccess: () => {
-      setSubmitted(true);
-      toast.success("Thank you! Rob will be in touch soon.");
-    },
-    onError: (error) => {
-      toast.error(error.message || "Something went wrong. Please try again.");
-    },
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.name.trim() || !formData.email.trim()) {
-      toast.error("Please provide your name and email.");
-      return;
-    }
-    contactMutation.mutate({
-      ...collectLeadMetadata(),
-      name: formData.name,
-      email: formData.email,
-      phone: formData.phone || undefined,
-      type: "Military Relocation",
-      form_type: "PCS Relocation",
-      interests: ["Military Relocation"],
-      source: "Military Relocation",
-      message: `[Military Relocation Inquiry]\n\n${formData.message}`,
-    });
-  };
 
   return (
     <div className="hub-page min-h-screen bg-cream" style={{ fontFamily: "'Libre Franklin', sans-serif" }}>
@@ -589,102 +548,9 @@ export default function MilitaryRelocation() {
             understand the Colorado market and plan your next move with confidence.
           </motion.p>
 
-          {submitted ? (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="text-center py-10"
-            >
-              <CheckCircle size={40} className="text-gold mx-auto mb-4" />
-              <h3
-                className="text-xl font-bold text-white mb-2"
-                style={{ fontFamily: "'Outfit', sans-serif" }}
-              >
-                Message Received
-              </h3>
-              <p className="text-cream/70 text-base leading-relaxed max-w-md mx-auto">
-                Thanks for reaching out. Rob will review your message and get back to you shortly.
-              </p>
-            </motion.div>
-          ) : (
-            <motion.form
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.2 }}
-              onSubmit={handleSubmit}
-              className="bg-white/5 border border-white/10 rounded-lg p-5 sm:p-8 space-y-4 sm:space-y-5"
-            >
-              <div className="grid sm:grid-cols-2 gap-4 sm:gap-5">
-                <div>
-                  <label className="block text-xs font-semibold text-cream/60 uppercase tracking-wide mb-1.5">
-                    Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-white/10 border border-white/15 rounded-lg text-white text-base placeholder-white/30 focus:border-gold/50 focus:outline-none transition-colors"
-                    placeholder="Your full name"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-cream/60 uppercase tracking-wide mb-1.5">
-                    Email *
-                  </label>
-                  <input
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-white/10 border border-white/15 rounded-lg text-white text-base placeholder-white/30 focus:border-gold/50 focus:outline-none transition-colors"
-                    placeholder="you@email.com"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-cream/60 uppercase tracking-wide mb-1.5">
-                  Phone
-                </label>
-                <input
-                  type="tel"
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  className="w-full px-4 py-2.5 bg-white/10 border border-white/15 rounded-lg text-white text-base placeholder-white/30 focus:border-gold/50 focus:outline-none transition-colors"
-                  placeholder="(555) 123-4567"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-cream/60 uppercase tracking-wide mb-1.5">
-                  How can Rob help?
-                </label>
-                <textarea
-                  value={formData.message}
-                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                  rows={4}
-                  className="w-full px-4 py-2.5 bg-white/10 border border-white/15 rounded-lg text-white text-base placeholder-white/30 focus:border-gold/50 focus:outline-none transition-colors resize-none"
-                  placeholder="Tell Rob about your situation — PCS timeline, base, questions about the Colorado market..."
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={contactMutation.isPending}
-                className="w-full inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-gold text-charcoal font-semibold rounded-lg transition-all hover:bg-gold-light hover:shadow-xl hover:shadow-gold/20 active:scale-[0.98] text-[15px] sm:text-base disabled:opacity-60 disabled:cursor-not-allowed"
-                style={{ fontFamily: "'Outfit', sans-serif" }}
-              >
-                {contactMutation.isPending ? (
-                  <>
-                    <Loader2 size={18} className="animate-spin" />
-                    Sending...
-                  </>
-                ) : (
-                  <>
-                    <Send size={18} />
-                    Send Message
-                  </>
-                )}
-              </button>
-            </motion.form>
-          )}
+          <div className="flex justify-center text-left">
+            <ClientInquiryForm variant="pcs" source="Military Relocation" title="Request a military relocation consultation" />
+          </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 text-cream/50 text-sm mt-8">
             <a href="tel:7203636544" className="flex items-center gap-2 hover:text-gold transition-colors">

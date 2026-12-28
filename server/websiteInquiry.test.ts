@@ -10,6 +10,14 @@ describe("website manual-review inquiry routing contract", () => {
   it.each([["General Relocation Inquiry","relocation"],["PCS Tour Support Inquiry","military_tour"],["Military Relocation","military_relocation"],["Agent Inquiry","recruiting"],["__proto__","unknown_review"],["release","unknown_review"]])("classifies %s", (input, expected) => {
     expect(classifyWebsiteInquiry(input)).toBe(expected);
   });
+  it("uses the general relocation category and keeps marketing off for the new form", () => {
+    const v = FORM_VARIANTS.relocation;
+    expect(classifyWebsiteInquiry(v.form_type)).toBe("relocation");
+    expect(v.fields.branch).toBe(false);
+    expect(v.fields.baseDutyStation).toBe(false);
+    expect(v.smsConsent.marketing).toBe(false);
+    expect(formatLeadEvidence({name:"Synthetic",email:"qa@example.invalid",form_type:v.form_type, interests:["Move direction (self-reported): Outside Colorado","Destination (self-reported): Tulsa, OK"]})).toContain("manual review only");
+  });
   it("does not upgrade an unknown explicit type from a conflicting alias", () => {
     expect(classifyWebsiteInquiry("force send","selling")).toBe("unknown_review");
   });

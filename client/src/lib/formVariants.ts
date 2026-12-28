@@ -1,6 +1,6 @@
 /**
  * formVariants.ts
- * Defines the 7 supported form variants for myrockhomes.com.
+ * Defines the 9 supported form variants for myrockhomes.com.
  * Each variant specifies which visible fields to show, the form title/subtitle,
  * and the form_type value used for routing and attribution.
  *
@@ -10,6 +10,7 @@
 
 export type FormVariant =
   | "buyer"
+  | "relocation"
   | "seller"
   | "pcs"
   | "rental"
@@ -65,6 +66,31 @@ export const FORM_VARIANTS: Record<FormVariant, FormVariantConfig> = {
     submitLabel: "Send My Inquiry",
     successMessage: "Thank you! Rob will be in touch with you shortly.",
     smsConsent: { transactional: true, marketing: true },
+    fields: {
+      phone: true,
+      propertyType: true,
+      propertyAddress: false,
+      sellingTimeline: false,
+      branch: false,
+      baseDutyStation: false,
+      pcsTimeline: false,
+      workshopInterest: false,
+      referralNeed: false,
+      referralMarket: false,
+      experienceLevel: false,
+      coachingInterest: false,
+      marketsOfInterest: false,
+      message: true,
+    },
+  },
+
+  relocation: {
+    form_type: "General Relocation Inquiry",
+    title: "Plan Your Colorado Move",
+    subtitle: "Tell us where you are moving and what kind of help you need.",
+    submitLabel: "Send My Inquiry",
+    successMessage: "Thank you! Rob will be in touch with you shortly.",
+    smsConsent: { transactional: true, marketing: false },
     fields: {
       phone: true,
       propertyType: true,

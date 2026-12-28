@@ -79,11 +79,11 @@ export default function BuyingAHomeColorado() {
           </p>
           <div className="flex flex-col sm:flex-row gap-4">
             <a
-              href="#contact-rob"
+              href="/colorado-home-buying-workshop/resources/needs-wants-dreams/"
               className="inline-block px-7 py-4 font-semibold text-base rounded-sm transition-opacity hover:opacity-90"
               style={{ background: GOLD, color: DEEP_CHARCOAL, fontFamily: "Outfit, sans-serif" }}
             >
-              Download the Needs, Wants, and Dreams Worksheet
+              Open the Needs, Wants, and Dreams Worksheet
             </a>
             <a
               href="/colorado-home-buying-workshop"
@@ -139,11 +139,11 @@ export default function BuyingAHomeColorado() {
             If you want a good place to start, download the Needs, Wants, and Dreams worksheet. It will help you sort out what matters most before the search starts running you instead of the other way around.
           </p>
           <a
-            href="#contact-rob"
+            href="/colorado-home-buying-workshop/resources/needs-wants-dreams/"
             className="inline-block px-7 py-4 font-semibold text-base rounded-sm transition-opacity hover:opacity-90"
             style={{ background: CHARCOAL, color: "#fff", fontFamily: "Outfit, sans-serif" }}
           >
-            Download the Needs, Wants, and Dreams Worksheet
+            Open the Needs, Wants, and Dreams Worksheet
           </a>
         </div>
       </section>
@@ -352,11 +352,11 @@ export default function BuyingAHomeColorado() {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 flex-wrap">
             <a
-              href="#contact-rob"
+              href="/colorado-home-buying-workshop/resources/needs-wants-dreams/"
               className="inline-block px-7 py-4 font-semibold text-base rounded-sm transition-opacity hover:opacity-90"
               style={{ background: CHARCOAL, color: "#fff", fontFamily: "Outfit, sans-serif" }}
             >
-              Download the Worksheet
+              Open the Worksheet
             </a>
             <a
               href="/colorado-home-buying-workshop"
@@ -397,7 +397,7 @@ export default function BuyingAHomeColorado() {
               className="inline-block px-7 py-4 font-semibold text-base rounded-sm transition-opacity hover:opacity-90"
               style={{ background: GOLD, color: DEEP_CHARCOAL, fontFamily: "Outfit, sans-serif" }}
             >
-              Download the Needs, Wants, and Dreams Worksheet
+              Open the Needs, Wants, and Dreams Worksheet
             </a>
             <a
               href="/colorado-home-buying-workshop"

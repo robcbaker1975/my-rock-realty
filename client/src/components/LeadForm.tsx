@@ -2,8 +2,8 @@
  * LeadForm.tsx
  * Reusable on-site lead capture form for myrockhomes.com.
  *
- * Supports 8 form variants via the `variant` prop:
- *   buyer | seller | pcs | rental | workshop | referral | coaching | agent
+ * Supports 9 form variants via the `variant` prop:
+ *   buyer | seller | relocation | pcs | rental | workshop | referral | coaching | agent
  *
  * All variants share:
  * - One shared submission path (trpc.contact.submit)
@@ -74,6 +74,9 @@ export default function LeadForm({
   const [message, setMessage] = useState("");
   // Buyer
   const [propertyType, setPropertyType] = useState("");
+  const [moveDirection, setMoveDirection] = useState("");
+  const [moveDestination, setMoveDestination] = useState("");
+  const [moveTimeline, setMoveTimeline] = useState("");
   // Seller
   const [propertyAddress, setPropertyAddress] = useState("");
   const [sellingTimeline, setSellingTimeline] = useState("");
@@ -118,6 +121,11 @@ export default function LeadForm({
     // Build interests array from variant-specific fields
     const interests: string[] = [];
     if (propertyType) interests.push(`Property Type: ${propertyType}`);
+    if (variant === "relocation") {
+      if (moveDirection) interests.push(`Move direction (self-reported): ${moveDirection}`);
+      if (moveDestination.trim()) interests.push(`Destination (self-reported): ${moveDestination.trim()}`);
+      if (moveTimeline) interests.push(`Move timeline (self-reported): ${moveTimeline}`);
+    }
     if (propertyAddress) interests.push(`Property Address/Area: ${propertyAddress}`);
     if (sellingTimeline) interests.push(`Selling Timeline: ${sellingTimeline}`);
     if (variant === "seller") interests.push(`Listing status (self-reported; verification required): ${listingStatus || "Not provided"}`);
@@ -154,7 +162,7 @@ export default function LeadForm({
 
   if (submitted) {
     return (
-      <div className={`flex flex-col items-center justify-center py-10 text-center ${className}`}>
+      <div role="status" className={`flex flex-col items-center justify-center py-10 text-center ${className}`}>
         <CheckCircle className="w-12 h-12 text-[#C9A96E] mb-4" />
         <p className={`text-lg font-semibold ${dark ? "text-[#F5F0EB]" : "text-[#292524]"}`}>{config.successMessage}</p>
       </div>
@@ -215,6 +223,41 @@ export default function LeadForm({
             autoComplete="tel"
           />
         </div>
+      )}
+
+      {/* Civilian relocation: optional, self-reported planning details */}
+      {variant === "relocation" && (
+        <>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="lf-move-direction">Where are you moving?</Label>
+            <Select value={moveDirection} onValueChange={setMoveDirection}>
+              <SelectTrigger id="lf-move-direction"><SelectValue placeholder="Choose a direction" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Into Colorado">Into Colorado</SelectItem>
+                <SelectItem value="Within Colorado">Within Colorado</SelectItem>
+                <SelectItem value="Outside Colorado">Outside Colorado — referral assistance</SelectItem>
+                <SelectItem value="Undecided">Still deciding</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="lf-move-destination">Destination city and state (if known)</Label>
+            <Input id="lf-move-destination" value={moveDestination} maxLength={200} onChange={e => setMoveDestination(e.target.value)} placeholder="e.g. Colorado Springs, CO" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="lf-move-timeline">Move timeline</Label>
+            <Select value={moveTimeline} onValueChange={setMoveTimeline}>
+              <SelectTrigger id="lf-move-timeline"><SelectValue placeholder="Select a timeline" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Within 30 days">Within 30 days</SelectItem>
+                <SelectItem value="1–3 months">1–3 months</SelectItem>
+                <SelectItem value="3–6 months">3–6 months</SelectItem>
+                <SelectItem value="6+ months">6+ months</SelectItem>
+                <SelectItem value="Undecided">Still deciding</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </>
       )}
 
       {/* Buyer: Property Type */}
@@ -493,7 +536,7 @@ export default function LeadForm({
 
       {/* Error */}
       {error && (
-        <p className="text-sm text-red-600">{error}</p>
+        <p role="alert" className={`text-sm ${dark ? "text-red-300" : "text-red-700"}`}>{error}</p>
       )}
 
       {/* Submit */}

@@ -239,6 +239,17 @@ jobs:
           finally:
               conn.close()
           print('PASS buyer/seller guide inquiry foundations, crawlable homepage paths and legacy contact redirect')
+          for path in ['/relocation/relocating-to-denver-colorado/', '/moving-to-colorado-springs/']:
+              status, kind, body = request(path)
+              assert status == 200 and b'data-inquiry-form="relocation"' in body and b'id="relocation-inquiry"' in body and b'href="#relocation-inquiry"' in body, path
+              assert b'href="/#contact"' in body, path
+              assert ('href="' + path + '"').encode() in home_body, path
+          assert b'href="/military-relocation/"' in home_body and b'Moving out of Colorado? Request a referral' in home_body
+          status, kind, body = request('/buying-a-home-colorado/')
+          assert status == 200 and b'href="/colorado-home-buying-workshop/resources/needs-wants-dreams/"' in body
+          status, kind, body = request('/military-relocation/')
+          assert status == 200 and b'data-inquiry-form="pcs"' in body and b'id="contact-rob"' in body
+          print('PASS civilian and military relocation guide inquiry foundations, homepage paths and worksheet link')
           status, payload = trpc_request('/api/trpc/contact.submit', 'POST', json.dumps({'json':{'name':'Synthetic QA','email':'qa@example.invalid','interests':[]}}))
           assert status == 503 and payload['error']['json']['data']['code'] == 'SERVICE_UNAVAILABLE', (status, payload)
           assert '_diag' not in json.dumps(payload)

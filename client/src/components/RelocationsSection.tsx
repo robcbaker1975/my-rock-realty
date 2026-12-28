@@ -2,8 +2,6 @@ import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 
 export default function RelocationsSection() {
-  const navigate = (path: string) => { window.location.href = path; };
-
   return (
     <section id="relocations" className="relative bg-[#F5F0EB] py-20 sm:py-28 md:py-32">
       <div className="container mx-auto w-full max-w-4xl px-6 sm:px-8">
@@ -43,14 +41,19 @@ export default function RelocationsSection() {
             </p>
           </div>
 
-          <button
-            onClick={() => navigate("/relocation/relocating-to-denver-colorado")}
-            className="group inline-flex items-center gap-2.5 px-0 py-1 text-[#292524] font-semibold text-base border-b-2 border-gold transition-colors hover:text-gold-dark"
-            style={{ fontFamily: "'Outfit', sans-serif" }}
-          >
-            Moving to Colorado
-            <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
-          </button>
+          <div className="flex flex-col sm:flex-row flex-wrap items-start gap-x-8 gap-y-4">
+            {[
+              { label: "Denver relocation guide", href: "/relocation/relocating-to-denver-colorado/" },
+              { label: "Colorado Springs relocation guide", href: "/moving-to-colorado-springs/" },
+              { label: "Military & PCS relocation", href: "/military-relocation/" },
+              { label: "Moving out of Colorado? Request a referral", href: "/#contact" },
+            ].map(({label, href}) => (
+              <a key={href} href={href} className="group inline-flex items-center gap-2.5 py-2 text-[#292524] font-semibold text-base border-b-2 border-gold hover:text-gold-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
+                {label}
+                <ArrowRight size={18} className="shrink-0 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+              </a>
+            ))}
+          </div>
         </motion.div>
       </div>
     </section>

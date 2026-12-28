@@ -5,6 +5,7 @@
  */
 
 import { useState } from "react";
+import ClientInquiryForm from "@/components/ClientInquiryForm";
 import SeoHead from "@/components/seo/SeoHead";
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import { buildFAQPageSchema } from "@/lib/seo/schema";
@@ -71,7 +72,7 @@ const fadeUp = {
 function CTAButton({ label = "Schedule a Denver Relocation Consultation", className = "" }: { label?: string; className?: string }) {
   return (
     <a
-      href="mailto:rob@myrockhomes.com?subject=Denver Relocation Consultation"
+      href="#relocation-inquiry"
       className={`inline-flex items-center justify-center gap-2 font-semibold rounded transition-all duration-200 bg-gold text-charcoal hover:bg-gold-light hover:shadow-lg px-7 py-4 text-[15px] sm:text-base no-underline ${className}`}
       style={{ fontFamily: "'Outfit', sans-serif" }}
     >
@@ -129,11 +130,11 @@ export default function RelocatingToDenverColorado() {
             <div className="flex flex-col sm:flex-row gap-4">
               <CTAButton />
               <a
-                href="mailto:rob@myrockhomes.com?subject=Denver Listings — Alert Request"
+                href="/denver-homes-for-sale"
                 className="inline-flex items-center justify-center gap-2 font-semibold rounded transition-all duration-200 border-2 border-gold text-gold hover:bg-gold hover:text-charcoal px-7 py-4 text-[15px] sm:text-base no-underline"
                 style={{ fontFamily: "'Outfit', sans-serif" }}
               >
-                Get Alerts for New Denver Listings
+                Browse Denver Homes for Sale
                 <ArrowRight size={18} />
               </a>
             </div>
@@ -461,7 +462,7 @@ export default function RelocatingToDenverColorado() {
       </section>
 
       {/* 9. Final CTA */}
-      <section className="py-16 sm:py-20 bg-charcoal">
+      <section id="relocation-inquiry" className="scroll-mt-24 py-16 sm:py-20 bg-charcoal">
         <div className="container max-w-2xl text-center">
           <motion.div initial="hidden" whileInView="visible" variants={fadeUp}>
             <h2
@@ -496,6 +497,9 @@ export default function RelocatingToDenverColorado() {
               </a>
             </div>
           </motion.div>
+          <div className="flex justify-center text-left">
+            <ClientInquiryForm variant="relocation" source="Denver Relocation Guide" title="Request a relocation consultation" />
+          </div>
         </div>
       </section>
     </div>

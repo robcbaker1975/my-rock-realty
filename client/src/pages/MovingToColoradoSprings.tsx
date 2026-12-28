@@ -5,6 +5,7 @@
  * Design: Front Range Modern — matches existing site design system
  */
 import { useState } from "react";
+import ClientInquiryForm from "@/components/ClientInquiryForm";
 import SeoHead from "@/components/seo/SeoHead";
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import { buildFAQPageSchema } from "@/lib/seo/schema";
@@ -84,7 +85,7 @@ function CTAButton({
 }) {
   return (
     <a
-      href="mailto:rob@myrockhomes.com?subject=Colorado Springs Relocation Consultation"
+      href="#relocation-inquiry"
       className={`inline-flex items-center justify-center gap-2 font-semibold rounded transition-all duration-200 bg-gold text-charcoal hover:bg-gold-light hover:shadow-lg px-7 py-4 text-[15px] sm:text-base no-underline ${className}`}
       style={{ fontFamily: "'Outfit', sans-serif" }}
     >
@@ -629,7 +630,7 @@ export default function MovingToColoradoSprings() {
       </section>
 
       {/* SOFT CTA */}
-      <section className="bg-charcoal text-cream py-16">
+      <section id="relocation-inquiry" className="scroll-mt-24 bg-charcoal text-cream py-16">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeUp}>
             <h2
@@ -665,6 +666,9 @@ export default function MovingToColoradoSprings() {
               </a>
             </div>
           </motion.div>
+          <div className="flex justify-center text-left">
+            <ClientInquiryForm variant="relocation" source="Colorado Springs Relocation Guide" title="Request a relocation consultation" />
+          </div>
         </div>
       </section>
     </div>
