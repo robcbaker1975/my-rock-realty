@@ -17,7 +17,7 @@ export function createInquiryReceiptGuard({ttlMs=15*60*1000,maxEntries=2048,now=
   }
   return function deliver(data: ContactFormData, send:(data:ContactFormData)=>Promise<ContactResult>): Promise<ContactResult> {
     const time=now();
-    for(const [id,e] of entries) if(e.settledAt!==undefined && time-e.settledAt>=ttlMs) entries.delete(id);
+    entries.forEach((e,id)=>{if(e.settledAt!==undefined && time-e.settledAt>=ttlMs) entries.delete(id);});
     const hash=fingerprint(data);
     const existing=entries.get(hash);
     if(existing) return existing.result;

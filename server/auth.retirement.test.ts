@@ -52,7 +52,7 @@ describe("public site without retired identity provider", () => {
     const lead = { name: "Synthetic Tester", email: "qa@example.invalid", interests: [] };
     await expect(caller.contact.submit(lead)).resolves.toEqual({ success: true });
     expect(sendContactEmail).toHaveBeenCalledOnce();
-    expect(sendContactEmail).toHaveBeenCalledWith(lead);
+    expect(sendContactEmail).toHaveBeenCalledWith({...lead,receiptId:expect.stringMatching(/^[a-f0-9-]{36}$/),serverReceivedAt:expect.any(String)});
   });
 
   it("still clears a retired cookie at logout", async () => {
