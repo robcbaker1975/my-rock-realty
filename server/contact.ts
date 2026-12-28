@@ -190,37 +190,40 @@ export async function sendContactEmail(data: ContactFormData): Promise<ContactRe
   const sourceLabel = data.source ? ` [${data.source}]` : "";
   const subjectLine = `New Lead: ${data.name} — ${formType}${sourceLabel}`;
 
-  console.log(`[Contact] Submission received: formType="${formType}" name="${data.name}" email="${data.email}" source="${data.source || "(none)"}"`);
+  console.log(`[Contact] Submission received: formType="${formType}"`);
 
-  // In-app notification to the project owner
+  // Retain the existing Manus notification as best-effort during migration.
+  // It is not an independently accessible lead-delivery confirmation.
   try {
     await notifyOwner({
       title: subjectLine,
       content: buildEmailBody(data),
     });
-  } catch (err) {
-    console.warn("[Contact] Owner notification failed:", err);
+  } catch {
+    console.warn("[Contact] Owner notification failed");
   }
 
-  // GHL handoff — third channel, runs after notification, does not block submission
-  console.log("[Contact] GHL handoff: starting");
   let ghlDiag: GHLDiag = { status: "skipped", reason: "not run" };
   try {
     ghlDiag = await sendToGHL(data);
-    console.log(`[Contact] GHL handoff: completed status=${ghlDiag.status}`);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    ghlDiag = { status: "error", reason: msg };
-    console.error("[Contact] GHL handoff threw unexpectedly:", err);
+    console.log(`[Contact] GHL handoff: status=${ghlDiag.status}`);
+  } catch {
+    ghlDiag = { status: "error", reason: "GHL outcome unconfirmed" };
+    console.warn("[Contact] GHL handoff failed or could not be confirmed");
   }
 
-  // Email delivery via SMTP if configured
+  // The contact upsert is a capture acknowledgement, not proof an opportunity
+  // or workflow was created. No automatic retry on an uncertain outcome.
+  const ghlAccepted =
+    ghlDiag.status === "success" &&
+    typeof ghlDiag.contactId === "string" &&
+    ghlDiag.contactId.trim().length > 0;
+
   let emailAttempted = false;
   let emailSuccess = false;
 
   if (smtpUser && smtpPass) {
     emailAttempted = true;
-    console.log(`[Contact] Email: attempting SMTP send to "${recipientEmails}"`);
     try {
       const transporter = nodemailer.createTransport({
         service: "gmail",
@@ -230,7 +233,7 @@ export async function sendContactEmail(data: ContactFormData): Promise<ContactRe
         },
       });
 
-      await transporter.sendMail({
+      const result = await transporter.sendMail({
         from: `"My Rock Realty" <${smtpUser}>`,
         to: recipientEmails,
         replyTo: data.email,
@@ -239,28 +242,19 @@ export async function sendContactEmail(data: ContactFormData): Promise<ContactRe
         html: buildHtmlBody(data),
       });
 
-      emailSuccess = true;
-      console.log(`[Contact] Email: sent OK — formType="${formType}" from "${data.name}" <${data.email}>`);
-      console.log(`[Contact] Submission complete: result=true`);
-
-      return {
-        success: true,
-        ...(stagingDiag ? { _diag: { ghl: ghlDiag, emailAttempted, emailSuccess } } : {}),
-      };
-    } catch (err) {
-      console.error("[Contact] Email: send failed:", err);
-      console.log(`[Contact] Submission complete: result=false`);
-      return {
-        success: false,
-        ...(stagingDiag ? { _diag: { ghl: ghlDiag, emailAttempted, emailSuccess } } : {}),
-      };
+      // SMTP acceptance is not proof of final inbox delivery.
+      emailSuccess = Array.isArray(result.accepted) && result.accepted.length > 0;
+    } catch {
+      console.warn("[Contact] Email failed or could not be confirmed");
     }
   } else {
-    console.warn("[Contact] Email: SMTP not configured (SMTP_USER/SMTP_PASS missing) — submission logged via notification only.");
-    console.log(`[Contact] Submission complete: result=true (no SMTP)`);
-    return {
-      success: true,
-      ...(stagingDiag ? { _diag: { ghl: ghlDiag, emailAttempted, emailSuccess } } : {}),
-    };
+    console.warn("[Contact] SMTP not configured");
   }
+
+  const success = ghlAccepted || emailSuccess;
+  console.log(`[Contact] Submission outcome: independentChannelAccepted=${success}`);
+  return {
+    success,
+    ...(stagingDiag ? { _diag: { ghl: ghlDiag, emailAttempted, emailSuccess } } : {}),
+  };
 }

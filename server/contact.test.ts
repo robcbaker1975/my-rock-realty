@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { appRouter } from "./routers";
+import { sendContactEmail } from "./contact";
 import type { TrpcContext } from "./_core/context";
 
 // Mock the contact email sender
 vi.mock("./contact", () => ({
-  sendContactEmail: vi.fn().mockResolvedValue(true),
+  sendContactEmail: vi.fn().mockResolvedValue({ success: true }),
 }));
 
 function createPublicContext(): TrpcContext {
@@ -48,6 +49,16 @@ describe("contact.submit", () => {
     });
 
     expect(result).toEqual({ success: true });
+  });
+
+  it("rejects an unconfirmed delivery rather than displaying a success state", async () => {
+    vi.mocked(sendContactEmail).mockResolvedValueOnce({ success: false });
+    const caller = appRouter.createCaller(createPublicContext());
+    await expect(caller.contact.submit({
+      name: "Synthetic Tester",
+      email: "qa@example.invalid",
+      interests: [],
+    })).rejects.toThrow("We could not confirm receipt");
   });
 
   it("rejects submission without a name", async () => {

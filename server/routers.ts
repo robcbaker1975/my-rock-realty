@@ -3,6 +3,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 import { z } from "zod";
+import { TRPCError } from "@trpc/server";
 import { sendContactEmail } from "./contact";
 
 /**
@@ -60,6 +61,12 @@ export const appRouter = router({
       .input(contactInputSchema)
       .mutation(async ({ input }) => {
         const result = await sendContactEmail(input);
+        if (!result.success) {
+          throw new TRPCError({
+            code: "SERVICE_UNAVAILABLE",
+            message: "We could not confirm receipt. Please contact My Rock Realty directly before resubmitting.",
+          });
+        }
         return result;
       }),
   }),

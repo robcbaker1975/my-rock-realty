@@ -248,19 +248,24 @@ export async function sendToGHL(data: ContactFormData): Promise<GHLDiag> {
 
   // Step 2: Create opportunity if pipeline/stage config is available
   if (Object.keys(pipelineMap).length > 0 && Object.keys(stageMap).length > 0) {
-    const { success: oppSuccess, error: oppError } = await createGHLOpportunity(
-      data,
-      contactId,
-      apiBaseUrl,
-      apiKey,
-      locationId,
-      pipelineMap,
-      stageMap
-    );
+    try {
+      const { success: oppSuccess } = await createGHLOpportunity(
+        data,
+        contactId,
+        apiBaseUrl,
+        apiKey,
+        locationId,
+        pipelineMap,
+        stageMap
+      );
 
-    if (!oppSuccess) {
-      // Log but do not fail — opportunity creation is best-effort in v1
-      console.warn(`[GHL] Opportunity creation skipped or failed: ${oppError}`);
+      if (!oppSuccess) {
+        // Contact was accepted; no automatic retry of an unconfirmed opportunity.
+        console.warn("[GHL] Opportunity creation skipped or failed; review required");
+      }
+    } catch {
+      // Preserve the confirmed contact ID even when the subsequent write is uncertain.
+      console.warn("[GHL] Opportunity outcome unconfirmed; reconciliation required");
     }
   } else {
     console.log("[GHL] No pipeline/stage map configured — opportunity creation skipped.");
