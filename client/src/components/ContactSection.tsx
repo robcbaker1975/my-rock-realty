@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { motion } from "framer-motion";
 import { Send, CheckCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,6 +26,8 @@ const interestOptions = [
 
 export default function ContactSection() {
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submitting = useRef(false);
   const [smsTransactionalConsent, setSmsTransactionalConsent] = useState(false);
   const [smsMarketingConsent, setSmsMarketingConsent] = useState(false);
   const [formData, setFormData] = useState({
@@ -43,7 +45,8 @@ export default function ContactSection() {
       toast.success("Thank you! Rob will be in touch soon.");
     },
     onError: (error) => {
-      toast.error(error.message || "Something went wrong. Please try again.");
+      submitting.current = false;
+      setError(error.message || "Receipt could not be confirmed. Please contact My Rock Realty directly before resubmitting.");
     },
   });
 
@@ -58,10 +61,13 @@ export default function ContactSection() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name || !formData.email) {
-      toast.error("Please fill in your name and email.");
+    if (submitting.current || contactMutation.isPending || submitted) return;
+    setError(null);
+    if (!formData.name.trim() || !formData.email.trim()) {
+      setError("Please fill in your name and email.");
       return;
     }
+    submitting.current = true;
     contactMutation.mutate({
       ...collectLeadMetadata(),
       source: "Homepage Contact",
@@ -84,7 +90,7 @@ export default function ContactSection() {
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="max-w-lg mx-auto text-center"
+            role="status" className="max-w-lg mx-auto text-center"
           >
             <div className="w-16 h-16 rounded-full bg-gold/20 flex items-center justify-center mx-auto mb-6">
               <CheckCircle size={32} className="text-gold" />
@@ -179,6 +185,7 @@ export default function ContactSection() {
                   </label>
                   <input
                     id="contact-name"
+                    required autoComplete="name" maxLength={200}
                     type="text"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -192,6 +199,7 @@ export default function ContactSection() {
                   </label>
                   <input
                     id="contact-email"
+                    required autoComplete="email" maxLength={254}
                     type="email"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -209,9 +217,10 @@ export default function ContactSection() {
                   </label>
                   <input
                     id="contact-phone"
+                    autoComplete="tel" maxLength={64}
                     type="tel"
                     value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    onChange={(e) => { setFormData({ ...formData, phone: e.target.value }); setSmsTransactionalConsent(false); setSmsMarketingConsent(false); }}
                     className="w-full px-4 py-3.5 sm:py-3 bg-white/5 border border-white/15 rounded-lg sm:rounded text-white text-base placeholder-white/30 focus:border-gold/50 focus:outline-none transition-colors"
                     placeholder="(555) 123-4567"
                   />
@@ -248,7 +257,8 @@ export default function ContactSection() {
                       key={interest}
                       type="button"
                       onClick={() => handleInterestToggle(interest)}
-                      className={`px-3.5 py-2.5 sm:py-2 text-xs sm:text-xs rounded-lg sm:rounded border transition-all ${
+                      aria-pressed={formData.interests.includes(interest)}
+                      className={`min-h-11 px-3.5 py-2.5 sm:py-2 text-xs sm:text-xs rounded-lg sm:rounded border transition-all ${
                         formData.interests.includes(interest)
                           ? "bg-gold/20 border-gold/50 text-gold"
                           : "bg-white/5 border-white/15 text-cream/60 hover:border-gold/30"
@@ -268,6 +278,7 @@ export default function ContactSection() {
                 </label>
                 <textarea
                   id="contact-message"
+                  maxLength={10000}
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                   rows={4}
@@ -281,6 +292,7 @@ export default function ContactSection() {
                 <label className="flex items-start gap-2.5 cursor-pointer">
                   <input
                     type="checkbox"
+                    disabled={!formData.phone.trim()}
                     checked={smsTransactionalConsent}
                     onChange={e => setSmsTransactionalConsent(e.target.checked)}
                     className="mt-0.5 shrink-0 accent-[#C9A96E] w-4 h-4"
@@ -292,6 +304,7 @@ export default function ContactSection() {
                 <label className="flex items-start gap-2.5 cursor-pointer">
                   <input
                     type="checkbox"
+                    disabled={!formData.phone.trim()}
                     checked={smsMarketingConsent}
                     onChange={e => setSmsMarketingConsent(e.target.checked)}
                     className="mt-0.5 shrink-0 accent-[#C9A96E] w-4 h-4"
@@ -322,6 +335,8 @@ export default function ContactSection() {
                   .
                 </p>
               </div>
+
+              {error && <p role="alert" className="text-red-300 text-sm">{error}</p>}
 
               {/* Submit */}
               <button

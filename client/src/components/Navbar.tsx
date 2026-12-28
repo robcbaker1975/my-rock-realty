@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, ChevronDown, MapPin } from "lucide-react";
+import { Menu, X, ChevronDown, MapPin, Phone } from "lucide-react";
 
 const LOGO_URL = "/logo-light.png";
 
@@ -126,26 +126,42 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [marketsExpanded, setMarketsExpanded] = useState(false);
   const [portalTarget, setPortalTarget] = useState<Element | null>(null);
+  const menuDialog = useRef<HTMLDialogElement>(null);
 
   // Set portal target only on client (document is not available in SSR)
   useEffect(() => { setPortalTarget(document.body); }, []);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(compact || window.scrollY > 60);
-    window.addEventListener("scroll", handleScroll);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  }, [compact]);
 
-  // Lock body scroll when mobile menu is open
+  // Native modal handles keyboard focus, Escape and background isolation.
   useEffect(() => {
-    if (mobileOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
+    const dialog = menuDialog.current;
+    if (!dialog) return;
+    if (!mobileOpen) {
+      if (dialog.open) dialog.close();
+      return;
     }
-    return () => { document.body.style.overflow = ""; };
-  }, [mobileOpen]);
+    const prior = document.body.style.overflow;
+    if (!dialog.open) dialog.showModal();
+    document.body.style.overflow = "hidden";
+    return () => {
+      if (dialog.open) dialog.close();
+      document.body.style.overflow = prior;
+    };
+  }, [mobileOpen, portalTarget]);
 
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1280px)");
+    const closeOnDesktop = () => { if (desktop.matches) setMobileOpen(false); };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
+  
   const handleNavClick = (e: React.MouseEvent, href: string) => {
     // Page routes (start with "/") navigate directly; anchors scroll on-page
     if (href.startsWith("/")) {
@@ -165,21 +181,19 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
   // causing fixed inset-0 children to be clipped to the nav bar bounds instead of the viewport.
   // Portal renders the menu directly into document.body, outside the nav stacking context entirely.
   const mobileMenuPortal = portalTarget ? createPortal(
-    <AnimatePresence>
-      {mobileOpen && (
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.2 }}
-          className="lg:hidden fixed inset-0 top-0 bg-charcoal/[0.98] backdrop-blur-md z-[9999]"
-        >
+    <dialog
+      ref={menuDialog}
+      id="mobile-navigation"
+      aria-label="Mobile navigation"
+      onCancel={(event) => { event.preventDefault(); setMobileOpen(false); }}
+      className="mobile-navigation-dialog m-0 border-0 bg-charcoal text-cream"
+    >
           {/* Close button at top */}
-          <div className="container flex items-center justify-between pt-5 pb-3">
+          <div className="container flex shrink-0 items-center justify-between pt-4 pb-3">
             <img
               src={LOGO_URL}
               alt="My Rock Realty"
-              className="h-20 w-auto"
+              className="h-16 w-auto"
               width="80"
               height="80"
               decoding="async"
@@ -187,13 +201,13 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
             <button
               onClick={() => setMobileOpen(false)}
               className="p-3 rounded-lg active:bg-white/10 text-cream"
-              aria-label="Close menu"
+              aria-label="Close menu" autoFocus
             >
               <X size={28} />
             </button>
           </div>
 
-          <div className="container py-4 flex flex-col gap-1 h-[calc(100%-5rem)] overflow-y-auto">
+          <div className="container py-4 flex flex-1 flex-col gap-1 min-h-0 overflow-y-auto overscroll-contain mobile-nav-scroll">
             {navLinks.map((link, i) => (
               <motion.a
                 key={link.href}
@@ -217,6 +231,8 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
             >
               <button
                 onClick={() => setMarketsExpanded((v) => !v)}
+                aria-expanded={marketsExpanded}
+                aria-controls="mobile-markets"
                 className="w-full flex items-center justify-between px-4 py-4 text-cream/90 hover:text-gold text-lg font-medium transition-colors rounded-lg active:bg-white/5"
                 style={{ fontFamily: "'Outfit', sans-serif" }}
               >
@@ -230,6 +246,7 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
                     animate={{ opacity: 1, height: "auto" }}
                     exit={{ opacity: 0, height: 0 }}
                     transition={{ duration: 0.2 }}
+                    id="mobile-markets"
                     className="overflow-hidden"
                   >
                     {marketLinks.map((m) => (
@@ -299,9 +316,7 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
               Request a Consultation
             </motion.a>
           </div>
-        </motion.div>
-      )}
-    </AnimatePresence>,
+    </dialog>,
     portalTarget
   ) : null;
 
@@ -312,11 +327,11 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
           scrolled
             ? "bg-charcoal/95 backdrop-blur-md shadow-lg"
-            : compact ? "bg-charcoal/95 backdrop-blur-md shadow-lg" : "bg-transparent"
+            : compact ? "bg-charcoal/95 backdrop-blur-md shadow-lg" : "bg-charcoal/95 backdrop-blur-md xl:bg-transparent xl:backdrop-blur-none"
         }`}
       >
         {/* === SCROLLED (compact): logo left + nav right === */}
-        <div className={`transition-all duration-300 ${scrolled ? "block" : "hidden"}`}>
+        <div className={`transition-all duration-300 ${scrolled ? "block" : "block xl:hidden"}`}>
           <div className="container flex items-center justify-between h-[68px] md:h-[72px]">
             <a
               href="/"
@@ -334,7 +349,7 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
             </a>
 
             {/* Desktop Nav (compact) */}
-            <div className="hidden lg:flex items-center gap-1">
+            <div className="hidden xl:flex items-center gap-1">
               {navLinks.map((link) => (
                 <a
                   key={link.href}
@@ -373,19 +388,22 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
               </a>
             </div>
 
-            {/* Mobile Toggle (compact) */}
+            {/* Mobile consultation and menu */}
+            <div className="xl:hidden flex items-center gap-2">
+              <a href="tel:+17203636544" className="inline-flex min-h-11 items-center gap-1.5 px-3 rounded-md bg-gold text-charcoal font-semibold text-sm" aria-label="Call My Rock Realty"><Phone size={16} aria-hidden="true" /> Call</a>
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="lg:hidden p-3 -mr-2 rounded-lg active:bg-white/10 text-cream"
-              aria-label="Toggle menu"
+              className="xl:hidden p-3 -mr-2 rounded-lg active:bg-white/10 text-cream"
+              aria-label="Open menu" aria-expanded={mobileOpen} aria-controls="mobile-navigation"
             >
               {mobileOpen ? <X size={28} /> : <Menu size={28} />}
             </button>
+            </div>
           </div>
         </div>
 
         {/* === NOT SCROLLED (hero): large centered logo + nav below === */}
-        <div className={`transition-all duration-300 ${scrolled ? "hidden" : "block"}`}>
+        <div className={`transition-all duration-300 ${scrolled ? "hidden" : "hidden xl:block"}`}>
           {/* Row 1: Centered logo (large & prominent) */}
           <div className="container flex items-center justify-center pt-5 pb-3 sm:pt-6 sm:pb-3 relative">
             <a
@@ -403,18 +421,10 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
               />
             </a>
 
-            {/* Mobile hamburger — absolute right */}
-            <button
-              onClick={() => setMobileOpen(!mobileOpen)}
-              className="lg:hidden absolute right-4 sm:right-6 p-3 rounded-lg active:bg-white/10 text-white z-10"
-              aria-label="Toggle menu"
-            >
-              {mobileOpen ? <X size={28} /> : <Menu size={28} />}
-            </button>
           </div>
 
           {/* Row 2: Desktop nav links centered below logo */}
-          <div className="hidden lg:flex items-center justify-center gap-1 pb-3">
+          <div className="hidden xl:flex items-center justify-center gap-1 pb-3">
             {navLinks.map((link) => (
               <a
                 key={link.href}

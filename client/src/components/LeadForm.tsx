@@ -18,7 +18,7 @@
  * Do not add new variants here without updating formVariants.ts and the server schema.
  */
 
-import { useState, useEffect } from "react";
+import { useState, useRef, useId } from "react";
 import { trpc } from "@/lib/trpc";
 import { collectLeadMetadata } from "@/lib/leadMetadata";
 import { FORM_VARIANTS, type FormVariant } from "@/lib/formVariants";
@@ -66,6 +66,8 @@ export default function LeadForm({
   dark = false,
 }: LeadFormProps) {
   const config = FORM_VARIANTS[variant];
+  const formId = useId();
+  const submitting = useRef(false);
 
   // Visible field state
   const [name, setName] = useState("");
@@ -108,13 +110,17 @@ export default function LeadForm({
       setError(null);
     },
     onError: (err) => {
-      setError(err.message || "Something went wrong. Please try again.");
+      submitting.current = false;
+      setError(err.message || "Receipt could not be confirmed. Please contact My Rock Realty directly before resubmitting.");
     },
   });
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting.current || contactMutation.isPending || submitted) return;
     setError(null);
+    if (!name.trim() || !email.trim()) { setError("Please enter your name and email."); return; }
+    submitting.current = true;
 
     const meta = collectLeadMetadata();
 
@@ -174,7 +180,7 @@ export default function LeadForm({
   const f = config.fields;
 
   return (
-    <form onSubmit={handleSubmit} className={`flex flex-col gap-4 ${dark ? "text-[#F5F0EB]" : ""} ${className}`}>
+    <form onSubmit={handleSubmit} data-dark={dark} className={`website-lead-form flex flex-col gap-4 ${dark ? "text-[#F5F0EB]" : ""} ${className}`}>
       {title && (
         <div className="mb-2">
           <h3 className={`text-xl font-semibold ${dark ? "text-[#F5F0EB]" : "text-[#292524]"}`}>{title}</h3>
@@ -184,9 +190,10 @@ export default function LeadForm({
 
       {/* Name */}
       <div className="flex flex-col gap-1">
-        <Label htmlFor="lf-name">Name <span className="text-red-500">*</span></Label>
+        <Label htmlFor={`${formId}-name`}>Name <span className="text-red-500">*</span></Label>
         <Input
-          id="lf-name"
+          id={`${formId}-name`}
+          maxLength={200}
           type="text"
           value={name}
           onChange={e => setName(e.target.value)}
@@ -198,9 +205,10 @@ export default function LeadForm({
 
       {/* Email */}
       <div className="flex flex-col gap-1">
-        <Label htmlFor="lf-email">Email <span className="text-red-500">*</span></Label>
+        <Label htmlFor={`${formId}-email`}>Email <span className="text-red-500">*</span></Label>
         <Input
-          id="lf-email"
+          id={`${formId}-email`}
+          maxLength={254}
           type="email"
           value={email}
           onChange={e => setEmail(e.target.value)}
@@ -213,12 +221,13 @@ export default function LeadForm({
       {/* Phone */}
       {f.phone && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-phone">Phone</Label>
+          <Label htmlFor={`${formId}-phone`}>Phone</Label>
           <Input
-            id="lf-phone"
+            id={`${formId}-phone`}
+            maxLength={64}
             type="tel"
             value={phone}
-            onChange={e => setPhone(e.target.value)}
+            onChange={e => { setPhone(e.target.value); setSmsTransactionalConsent(false); setSmsMarketingConsent(false); }}
             placeholder="(720) 000-0000"
             autoComplete="tel"
           />
@@ -229,9 +238,9 @@ export default function LeadForm({
       {variant === "relocation" && (
         <>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="lf-move-direction">Where are you moving?</Label>
+            <Label htmlFor={`${formId}-move-direction`}>Where are you moving?</Label>
             <Select value={moveDirection} onValueChange={setMoveDirection}>
-              <SelectTrigger id="lf-move-direction"><SelectValue placeholder="Choose a direction" /></SelectTrigger>
+              <SelectTrigger id={`${formId}-move-direction`}><SelectValue placeholder="Choose a direction" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="Into Colorado">Into Colorado</SelectItem>
                 <SelectItem value="Within Colorado">Within Colorado</SelectItem>
@@ -241,13 +250,13 @@ export default function LeadForm({
             </Select>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="lf-move-destination">Destination city and state (if known)</Label>
-            <Input id="lf-move-destination" value={moveDestination} maxLength={200} onChange={e => setMoveDestination(e.target.value)} placeholder="e.g. Colorado Springs, CO" />
+            <Label htmlFor={`${formId}-move-destination`}>Destination city and state (if known)</Label>
+            <Input id={`${formId}-move-destination`} value={moveDestination} maxLength={200} onChange={e => setMoveDestination(e.target.value)} placeholder="e.g. Colorado Springs, CO" />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="lf-move-timeline">Move timeline</Label>
+            <Label htmlFor={`${formId}-move-timeline`}>Move timeline</Label>
             <Select value={moveTimeline} onValueChange={setMoveTimeline}>
-              <SelectTrigger id="lf-move-timeline"><SelectValue placeholder="Select a timeline" /></SelectTrigger>
+              <SelectTrigger id={`${formId}-move-timeline`}><SelectValue placeholder="Select a timeline" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="Within 30 days">Within 30 days</SelectItem>
                 <SelectItem value="1–3 months">1–3 months</SelectItem>
@@ -263,9 +272,9 @@ export default function LeadForm({
       {/* Buyer: Property Type */}
       {f.propertyType && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-property-type">Property Type</Label>
+          <Label htmlFor={`${formId}-property-type`}>Property Type</Label>
           <Select value={propertyType} onValueChange={setPropertyType}>
-            <SelectTrigger id="lf-property-type">
+            <SelectTrigger id={`${formId}-property-type`}>
               <SelectValue placeholder="Select property type" />
             </SelectTrigger>
             <SelectContent>
@@ -280,9 +289,9 @@ export default function LeadForm({
       {/* Seller: Property Address or Area */}
       {f.propertyAddress && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-property-address">Property Address or Area</Label>
+          <Label htmlFor={`${formId}-property-address`}>Property Address or Area</Label>
           <Input
-            id="lf-property-address"
+            id={`${formId}-property-address`}
             type="text"
             value={propertyAddress}
             onChange={e => setPropertyAddress(e.target.value)}
@@ -294,9 +303,9 @@ export default function LeadForm({
       {/* Seller: Selling Timeline */}
       {f.sellingTimeline && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-selling-timeline">Selling Timeline</Label>
+          <Label htmlFor={`${formId}-selling-timeline`}>Selling Timeline</Label>
           <Select value={sellingTimeline} onValueChange={setSellingTimeline}>
-            <SelectTrigger id="lf-selling-timeline">
+            <SelectTrigger id={`${formId}-selling-timeline`}>
               <SelectValue placeholder="When are you looking to sell?" />
             </SelectTrigger>
             <SelectContent>
@@ -312,9 +321,9 @@ export default function LeadForm({
 
       {variant === "seller" && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-listing-status">Is your home currently listed?</Label>
+          <Label htmlFor={`${formId}-listing-status`}>Is your home currently listed?</Label>
           <Select value={listingStatus} onValueChange={setListingStatus}>
-            <SelectTrigger id="lf-listing-status"><SelectValue placeholder="Optional — select status" /></SelectTrigger>
+            <SelectTrigger id={`${formId}-listing-status`}><SelectValue placeholder="Optional — select status" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="Currently listed or represented">Currently listed or represented</SelectItem>
               <SelectItem value="Expired or withdrawn">Expired or withdrawn</SelectItem>
@@ -329,9 +338,9 @@ export default function LeadForm({
       {/* PCS: Branch */}
       {f.branch && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-branch">Branch <span className="text-red-500">*</span></Label>
+          <Label htmlFor={`${formId}-branch`}>Branch <span className="text-red-500">*</span></Label>
           <Select value={branch} onValueChange={setBranch} required>
-            <SelectTrigger id="lf-branch">
+            <SelectTrigger id={`${formId}-branch`}>
               <SelectValue placeholder="Select your branch" />
             </SelectTrigger>
             <SelectContent>
@@ -349,9 +358,9 @@ export default function LeadForm({
       {/* PCS: Base / Duty Station */}
       {f.baseDutyStation && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-base">Base / Duty Station <span className="text-red-500">*</span></Label>
+          <Label htmlFor={`${formId}-base`}>Base / Duty Station <span className="text-red-500">*</span></Label>
           <Input
-            id="lf-base"
+            id={`${formId}-base`}
             type="text"
             value={baseDutyStation}
             onChange={e => setBaseDutyStation(e.target.value)}
@@ -364,9 +373,9 @@ export default function LeadForm({
       {/* PCS: Timeline */}
       {f.pcsTimeline && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-pcs-timeline">Relocation Timeline <span className="text-red-500">*</span></Label>
+          <Label htmlFor={`${formId}-pcs-timeline`}>Relocation Timeline <span className="text-red-500">*</span></Label>
           <Select value={pcsTimeline} onValueChange={setPcsTimeline} required>
-            <SelectTrigger id="lf-pcs-timeline">
+            <SelectTrigger id={`${formId}-pcs-timeline`}>
               <SelectValue placeholder="When do you need to relocate?" />
             </SelectTrigger>
             <SelectContent>
@@ -382,9 +391,9 @@ export default function LeadForm({
       {/* Workshop: Interest / Topic */}
       {f.workshopInterest && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-workshop-interest">Workshop Interest / Topic</Label>
+          <Label htmlFor={`${formId}-workshop-interest`}>Workshop Interest / Topic</Label>
           <Input
-            id="lf-workshop-interest"
+            id={`${formId}-workshop-interest`}
             type="text"
             value={workshopInterest}
             onChange={e => setWorkshopInterest(e.target.value)}
@@ -396,9 +405,9 @@ export default function LeadForm({
       {/* Referral: Need / Context */}
       {f.referralNeed && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-referral-need">Referral Need / Context</Label>
+          <Label htmlFor={`${formId}-referral-need`}>Referral Need / Context</Label>
           <Input
-            id="lf-referral-need"
+            id={`${formId}-referral-need`}
             type="text"
             value={referralNeed}
             onChange={e => setReferralNeed(e.target.value)}
@@ -410,9 +419,9 @@ export default function LeadForm({
       {/* Referral: Market / Location */}
       {f.referralMarket && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-referral-market">Market / Location</Label>
+          <Label htmlFor={`${formId}-referral-market`}>Market / Location</Label>
           <Input
-            id="lf-referral-market"
+            id={`${formId}-referral-market`}
             type="text"
             value={referralMarket}
             onChange={e => setReferralMarket(e.target.value)}
@@ -424,9 +433,9 @@ export default function LeadForm({
       {/* Coaching / Agent: Experience Level */}
       {f.experienceLevel && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-experience-level">Experience Level</Label>
+          <Label htmlFor={`${formId}-experience-level`}>Experience Level</Label>
           <Select value={experienceLevel} onValueChange={setExperienceLevel}>
-            <SelectTrigger id="lf-experience-level">
+            <SelectTrigger id={`${formId}-experience-level`}>
               <SelectValue placeholder="Select your experience level" />
             </SelectTrigger>
             <SelectContent>
@@ -442,9 +451,9 @@ export default function LeadForm({
       {/* Coaching: Coaching Interest */}
       {f.coachingInterest && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-coaching-interest">Coaching Interest</Label>
+          <Label htmlFor={`${formId}-coaching-interest`}>Coaching Interest</Label>
           <Input
-            id="lf-coaching-interest"
+            id={`${formId}-coaching-interest`}
             type="text"
             value={coachingInterest}
             onChange={e => setCoachingInterest(e.target.value)}
@@ -456,9 +465,9 @@ export default function LeadForm({
       {/* Agent: Markets of Interest */}
       {f.marketsOfInterest && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-markets">Markets of Interest</Label>
+          <Label htmlFor={`${formId}-markets`}>Markets of Interest</Label>
           <Input
-            id="lf-markets"
+            id={`${formId}-markets`}
             type="text"
             value={marketsOfInterest}
             onChange={e => setMarketsOfInterest(e.target.value)}
@@ -470,9 +479,10 @@ export default function LeadForm({
       {/* Message */}
       {f.message && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="lf-message">Message / Questions</Label>
+          <Label htmlFor={`${formId}-message`}>Message / Questions</Label>
           <Textarea
-            id="lf-message"
+            id={`${formId}-message`}
+            maxLength={10000}
             value={message}
             onChange={e => setMessage(e.target.value)}
             placeholder="Anything else you'd like us to know?"
@@ -488,6 +498,7 @@ export default function LeadForm({
             <label className="flex items-start gap-2.5 cursor-pointer">
               <input
                 type="checkbox"
+                disabled={!phone.trim()}
                 checked={smsTransactionalConsent}
                 onChange={e => setSmsTransactionalConsent(e.target.checked)}
                 className="mt-0.5 shrink-0 accent-[#C9A96E] w-4 h-4"
@@ -501,6 +512,7 @@ export default function LeadForm({
             <label className="flex items-start gap-2.5 cursor-pointer">
               <input
                 type="checkbox"
+                disabled={!phone.trim()}
                 checked={smsMarketingConsent}
                 onChange={e => setSmsMarketingConsent(e.target.checked)}
                 className="mt-0.5 shrink-0 accent-[#C9A96E] w-4 h-4"
@@ -543,7 +555,7 @@ export default function LeadForm({
       <Button
         type="submit"
         disabled={contactMutation.isPending}
-        className="w-full bg-[#C9A96E] hover:bg-[#b8954f] text-white font-semibold py-3"
+        className="w-full min-h-12 bg-[#C9A96E] hover:bg-[#b8954f] text-[#292524] font-semibold py-3"
       >
         {contactMutation.isPending ? (
           <span className="flex items-center gap-2">

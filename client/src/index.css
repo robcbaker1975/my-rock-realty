@@ -313,3 +313,16 @@
     font-size: 1rem;
   }
 }
+
+/* Mobile conversion surfaces: viewport-safe modal and comfortable form targets. */
+.mobile-navigation-dialog { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; padding: 0; }
+.mobile-navigation-dialog[open] { display: flex; flex-direction: column; }
+.mobile-navigation-dialog::backdrop { background: #292524; }
+.mobile-nav-scroll { padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
+#contact, #contact-rob, #relocations, #about, #relocation-inquiry { scroll-margin-top: 92px; }
+.website-lead-form [data-slot="input"], .website-lead-form [data-slot="select-trigger"] { min-height: 44px; width: 100%; font-size: 16px; }
+.website-lead-form [data-slot="textarea"] { min-height: 100px; font-size: 16px; }
+.website-lead-form[data-dark="true"] [data-slot="input"], .website-lead-form[data-dark="true"] [data-slot="textarea"], .website-lead-form[data-dark="true"] [data-slot="select-trigger"] { color: #f5f0eb; border-color: #93877f; background-color: #37322f; }
+.website-lead-form[data-dark="true"] [data-slot="input"]::placeholder, .website-lead-form[data-dark="true"] [data-slot="textarea"]::placeholder { color: #c4b9b0; }
+.website-lead-form[data-dark="true"] [data-placeholder] { color: #c4b9b0; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

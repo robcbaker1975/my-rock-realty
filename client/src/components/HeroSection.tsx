@@ -20,13 +20,13 @@ export default function HeroSection() {
       <div className="absolute top-0 left-0 right-0 h-1 bg-gold z-10" />
 
       {/* Content */}
-      <div className="relative container mx-auto w-full max-w-4xl px-6 sm:px-8 pt-40 sm:pt-44 md:pt-52 pb-20 sm:pb-28 md:pb-36 z-20">
+      <div className="relative container mx-auto w-full max-w-4xl px-6 sm:px-8 pt-28 sm:pt-32 xl:pt-52 pb-14 sm:pb-20 xl:pb-32 z-20">
         {/* Tagline — desktop without dash, mobile with dash */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45 }}
-          className="mb-10 sm:mb-12"
+          className="mb-5 sm:mb-8"
         >
           {/* Desktop: no dash */}
           <span
@@ -52,7 +52,7 @@ export default function HeroSection() {
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.1 }}
-          className="text-3xl sm:text-5xl md:text-[3.5rem] font-bold text-white mb-8 sm:mb-10 leading-[1.15] max-w-2xl"
+          className="text-3xl sm:text-5xl md:text-[3.5rem] font-bold text-white mb-5 sm:mb-7 leading-[1.15] max-w-2xl"
           style={{ fontFamily: "'Outfit', sans-serif" }}
         >
           <span className="block">Colorado</span>
@@ -60,24 +60,9 @@ export default function HeroSection() {
           <span className="block">Clear, Practical &amp; Honest</span>
         </motion.h1>
 
-        {/* Opening narrative */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.2 }}
-          className="mb-14 sm:mb-16 max-w-2xl"
-          style={{ fontFamily: "'Libre Franklin', sans-serif" }}
-        >
-          <p className="text-lg sm:text-xl text-white/80 leading-relaxed mb-5">
-            People do not need more real estate talk. They need someone who can help them slow things down, think clearly, and keep them from making expensive decisions under pressure.
-          </p>
-          <p className="text-lg sm:text-xl text-white font-semibold mb-5">
-            That is what I do.
-          </p>
-          <p className="text-lg sm:text-xl text-white/80 leading-relaxed">
-            I'm Rob Baker. I help buyers, sellers, and relocation clients across Colorado make smarter moves with better planning, stronger negotiation, and a clearer understanding of what actually matters before things get rushed.
-          </p>
-        </motion.div>
+        <p className="text-base sm:text-xl text-white/90 leading-relaxed mb-6 max-w-2xl">
+          Rob Baker helps Colorado buyers, sellers and relocating clients make informed decisions with local market knowledge, strategic planning and strong negotiation.
+        </p>
 
         {/* Primary CTAs */}
         <motion.div
@@ -88,19 +73,19 @@ export default function HeroSection() {
         >
           <a
             href="/selling-a-home-in-colorado/#contact-rob"
-            className="group inline-flex items-center justify-center gap-3 px-8 py-4 sm:px-10 bg-gold text-charcoal font-bold rounded transition-all hover:bg-gold-light hover:shadow-xl hover:shadow-gold/25 active:scale-[0.98] text-base sm:text-lg"
+            className="group inline-flex items-center justify-center gap-3 px-5 py-3.5 sm:px-8 sm:py-4 bg-gold text-charcoal font-bold rounded transition-all hover:bg-gold-light hover:shadow-xl hover:shadow-gold/25 active:scale-[0.98] text-base sm:text-lg"
             style={{ fontFamily: "'Outfit', sans-serif" }}
           >
             Get My Home Selling Strategy
-            <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
+            <ArrowRight size={20} className="shrink-0 transition-transform group-hover:translate-x-1" />
           </a>
           <a
             href="/listing-results"
-            className="group inline-flex items-center justify-center gap-3 px-8 py-4 sm:px-10 border border-gold/50 text-gold font-semibold rounded transition-all hover:border-gold hover:bg-gold/8 active:scale-[0.98] text-base sm:text-lg"
+            className="group inline-flex items-center justify-center gap-3 px-5 py-3.5 sm:px-8 sm:py-4 border border-gold/50 text-gold font-semibold rounded transition-all hover:border-gold hover:bg-gold/8 active:scale-[0.98] text-base sm:text-lg"
             style={{ fontFamily: "'Outfit', sans-serif" }}
           >
             Start Your Search
-            <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
+            <ArrowRight size={20} className="shrink-0 transition-transform group-hover:translate-x-1" />
           </a>
         </motion.div>
       </div>

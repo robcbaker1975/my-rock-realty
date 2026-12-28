@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+const base = "http://127.0.0.1:18641";
+const chrome = process.env.CHROME_BIN;
+if (!chrome) throw new Error("CHROME_BIN required");
+const profile = await mkdtemp(join(tmpdir(), "myrock-browser-"));
+const proc = spawn(chrome, ["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--disable-sync","--no-first-run","--disable-default-apps","--no-default-browser-check","--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1","--remote-debugging-port=9229","--user-data-dir="+profile,"about:blank"], {stdio:"ignore"});
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+async function until(fn, label, timeout=15000) {
+  const end=Date.now()+timeout;
+  while(Date.now()<end) { try { const v=await fn(); if(v) return v; } catch {} await sleep(100); }
+  throw new Error("Timed out: "+label);
+}
+let ws;
+try {
+  const tab=await until(async()=> (await (await fetch("http://127.0.0.1:9229/json/list")).json()).find(t=>t.type==="page"), "Chrome page");
+  ws=new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise((resolve,reject)=>{ws.addEventListener("open",resolve,{once:true});ws.addEventListener("error",reject,{once:true});});
+  const pending=new Map();let id=0, intakeRequests=0, blocked=0, mockSuccess=false;
+  function send(method,params={}) {
+    return new Promise((resolve,reject)=>{
+      const n=++id; pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));
+    });
+  }
+  ws.addEventListener("message", ev=>{
+    const m=JSON.parse(ev.data);
+    if(m.id) { const p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);} }
+    if(m.method==="Fetch.requestPaused") {
+      const {requestId,request}=m.params;
+      if(!request.url.startsWith(base+"/")) { blocked++;void send("Fetch.failRequest",{requestId,errorReason:"BlockedByClient"});return; }
+      if(request.url.includes("/api/trpc/contact.submit")) {
+        intakeRequests++;
+        if(mockSuccess) {
+          const result={result:{data:{json:{success:true}}}};
+          const payload=request.url.includes("batch=1")?[result]:result;
+          void send("Fetch.fulfillRequest",{requestId,responseCode:200,responseHeaders:[{name:"Content-Type",value:"application/json"}],body:Buffer.from(JSON.stringify(payload)).toString("base64")});
+          return;
+        }
+      }
+      void send("Fetch.continueRequest",{requestId});
+    }
+  });
+  await send("Page.enable");await send("Runtime.enable");await send("Fetch.enable",{patterns:[{urlPattern:"*"}]});
+  const ev=async expression=>{
+    const r=await send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+    if(r.exceptionDetails) throw Error(r.exceptionDetails.text);
+    return r.result.value;
+  };
+  const size=async(width,height,mobile=true)=>send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile,screenWidth:width,screenHeight:height});
+  const goto=async path=>{await send("Page.navigate",{url:base+path});await until(()=>ev("document.readyState==='complete' && !!document.querySelector('#mobile-navigation')"),"client app "+path);await sleep(450);};
+  const visible=sel=>ev("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");return !!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden'})()");
+  const click=async sel=>{await ev("document.querySelector("+JSON.stringify(sel)+").click()");};
+  const waitFor=async(expression,label)=>until(()=>ev(expression),label);
+  const esc=async()=>{await send("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});await send("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});};
+  for(const [w,h] of [[320,640],[390,844],[768,1024]]) {
+    await size(w,h);await goto("/");
+    const bounds=await ev("(()=>{const a=document.querySelector('#hero a');const nav=document.querySelector('nav');return {width:innerWidth,scroll:document.documentElement.scrollWidth,cta:a.getBoundingClientRect().bottom,nav:nav.getBoundingClientRect().height}})()");
+    assert.ok(bounds.scroll<=bounds.width+1,JSON.stringify(bounds));
+    assert.ok(bounds.nav<=80,JSON.stringify(bounds));
+    assert.ok(bounds.cta<=h+2,JSON.stringify(bounds));
+    assert.ok(await visible('a[aria-label="Call My Rock Realty"]'));
+    await ev("document.querySelector('button[aria-label=\"Open menu\"]').focus()");
+    await click('button[aria-label="Open menu"]');
+    await waitFor("document.querySelector('dialog').open && document.body.style.overflow==='hidden'","modal opens and locks");
+    await click('#mobile-navigation button[aria-controls="mobile-markets"]');
+    await waitFor("document.querySelector('#mobile-markets') && document.querySelector('.mobile-nav-scroll').scrollHeight>document.querySelector('.mobile-nav-scroll').clientHeight","markets scroll");
+    assert.ok(await ev("document.querySelector('dialog').contains(document.activeElement)"));
+    await esc();await waitFor("!document.querySelector('dialog').open && document.body.style.overflow!=='hidden'","escape unlock");
+    assert.equal(await ev("document.activeElement.getAttribute('aria-label')"),"Open menu");
+    console.log("PASS mobile viewport",w,h,"CTA bottom",Math.round(bounds.cta),"header",Math.round(bounds.nav));
+  }
+  await size(390,844);await goto("/");
+  await click('button[aria-label="Open menu"]');
+  await waitFor("document.querySelector('dialog').open","open before resize");
+  await size(1440,900,false);
+  await waitFor("!document.querySelector('dialog').open && document.body.style.overflow!=='hidden'","desktop resize closes modal");
+  assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth+1"));
+  console.log("PASS desktop resize and scroll restoration");
+  const fill=async(sel,v)=>ev("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,"+JSON.stringify(v)+");e.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  async function testForm(path,formSelector,success) {
+    await size(390,844);await goto(path);
+    await waitFor("!!document.querySelector("+JSON.stringify(formSelector)+")","mounted inquiry form");
+    await ev("document.querySelector("+JSON.stringify(formSelector)+").scrollIntoView({block:'start'})");
+    const q=field=>formSelector+" "+field;
+    const b=await ev("(()=>{const e=document.querySelector("+JSON.stringify(q('input[type=text]'))+"); const f=e.closest('form');return {height:e.getBoundingClientRect().height, width:f.getBoundingClientRect().width, viewport:innerWidth, font:getComputedStyle(e).fontSize, required:e.required}})()");
+    assert.ok(b.height>=44 && b.width<=b.viewport && parseFloat(b.font)>=16 && b.required,JSON.stringify(b));
+    const phone=q('input[type=tel]'),checkbox=q('input[type=checkbox]');
+    assert.ok(await ev("document.querySelector("+JSON.stringify(checkbox)+").disabled"));
+    await fill(phone,"5550101234");
+    await waitFor("!document.querySelector("+JSON.stringify(checkbox)+").disabled","consent enables with phone");
+    await click(checkbox);
+    await fill(phone,"5550101235");
+    await waitFor("!document.querySelector("+JSON.stringify(checkbox)+").checked","consent resets on phone change");
+    await fill(q('input[type=text]'),"Synthetic QA");
+    await fill(q('input[type=email]'),"qa@example.invalid");
+    const before=intakeRequests;mockSuccess=success;
+    await ev("(()=>{const f=document.querySelector("+JSON.stringify(formSelector)+");f.requestSubmit();f.requestSubmit();})()");
+    if(success) await waitFor("!!document.querySelector('[data-inquiry-form] [role=status]')","mock confirmed receipt");
+    else await waitFor("!!document.querySelector('#contact form [role=alert]')","unconfirmed receipt error");
+    assert.equal(intakeRequests-before,1,"rapid duplicate submit");
+    console.log("PASS",path,"touch targets, phone-dependent opt-in, duplicate submit and",success?"mock confirmation":"safe error");
+  }
+  await testForm("/","#contact form",false);
+  await testForm("/selling-a-home-in-colorado/","[data-inquiry-form] form",true);
+  console.log("PASS local-only browser acceptance; blocked external requests:",blocked);
+} finally {
+  ws?.close();proc.kill();await sleep(300);await rm(profile,{recursive:true,force:true}).catch(()=>{});
+}

@@ -259,3 +259,5 @@ jobs:
           assert not issues, 'Sitemap canonical metadata issues require review'
           assert not media_issues, 'Migrated media still references retired hosting'
           PY
+          CHROME_BIN=$(command -v google-chrome || command -v chromium || command -v chromium-browser)
+          env -i PATH="$PATH" HOME="$HOME" CHROME_BIN="$CHROME_BIN" node scripts/mobile-browser-qa.mjs
