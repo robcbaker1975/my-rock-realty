@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { agentWebsiteProfileSchema, enabledPresentationFeatures, PREVIEW_CAPABILITIES, accessibleInk, colorContrast, SITE_ADDONS } from "../shared/agentWebsite";
+import { agentWebsiteProfileSchema, enabledPresentationFeatures, PREVIEW_CAPABILITIES, accessibleInk, colorContrast, SITE_ADDONS, prepareAgentSiteReview } from "../shared/agentWebsite";
 import { getPreviewProfile, renderAgentWebsitePreview, PREVIEW_CSP } from "./agentWebsitePreview";
 const a=getPreviewProfile("myrock-agent")!, b=getPreviewProfile("alternate-brand")!;
 describe("agent website template foundation",()=>{
@@ -51,5 +51,26 @@ describe("agent website template foundation",()=>{
     }
     expect(PREVIEW_CSP).toContain("connect-src 'none'");
     expect(PREVIEW_CSP).toContain("form-action 'none'");
+  });
+});
+describe("agent website provisioning review (not activation)",()=>{
+  const context={approvedBrokerageId:a.brokerageId,approvedBrokerageName:a.brokerageName,approvedTier:a.tier,approvedAddons:a.addons,approvedAssets:[a.branding.heroImage,a.branding.logo!],identityAndLicenseReviewed:true,reservedSlugs:["admin","api"],existingSites:[b]};
+  it("returns a manual review package without live capabilities",()=>{
+    const result=prepareAgentSiteReview(a,context);
+    expect(result.status).toBe("ready_for_manual_review");
+    if(result.status==="ready_for_manual_review")expect(Object.values(result.capabilities).every(x=>x===false)).toBe(true);
+  });
+  it.each([
+    [{...a,brokerageId:"other"},context,"brokerage_or_identity_review"],
+    [a,{...context,identityAndLicenseReviewed:false},"brokerage_or_identity_review"],
+    [a,{...context,approvedAssets:[]},"asset_approval"],
+    [a,{...context,approvedAddons:[]},"feature_approval"],
+    [a,{...context,approvedTier:"starter" as const},"feature_approval"],
+    [a,{...context,existingSites:[{siteId:b.siteId,slug:a.slug}]},"site_or_slug_conflict"],
+    [a,{...context,existingSites:[{siteId:a.siteId,slug:b.slug}]},"site_or_slug_conflict"],
+    [{...a,slug:"admin"},context,"site_or_slug_conflict"],
+    [{...a,crmToken:"synthetic"} ,context,"invalid_profile"],
+  ] as const)("holds a conflicting or unapproved profile (%#)",(input,ctx,reason)=>{
+    expect(prepareAgentSiteReview(input,ctx)).toMatchObject({status:"held",reasons:expect.arrayContaining([reason])});
   });
 });

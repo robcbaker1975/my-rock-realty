@@ -1,0 +1,90 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync, chmodSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createPersistentInquiryReceiptGuard as guard } from "./_core/persistentInquiryReceipt";
+import { deliverWebsiteInquiry } from "./_core/inquiryReceipt";
+const data={name:"Synthetic Test",email:"qa@example.invalid",interests:[]};
+const dirs:string[]=[];
+const open:Array<ReturnType<typeof guard>>=[];
+const key="ab".repeat(32);
+function setup(extra:Partial<Parameters<typeof guard>[0]>={}) {
+  const dir=mkdtempSync(join(tmpdir(),"myrock-receipt-"));dirs.push(dir);
+  const options={path:join(dir,"receipt.sqlite"),key,...extra};
+  const g=guard({...options,initialize:true});open.push(g);
+  return {options,g,dir};
+}
+function reopen(options:Parameters<typeof guard>[0]) {const g=guard(options);open.push(g);return g;}
+function close(g:ReturnType<typeof guard>){g.close();open.splice(open.indexOf(g),1);}
+afterEach(()=>{for(const g of open.splice(0))g.close();for(const dir of dirs.splice(0))rmSync(dir,{recursive:true,force:true});vi.unstubAllEnvs();});
+describe("isolated durable website receipt claims",()=>{
+  it("persists accepted exact replays across connections and restarts",async()=>{
+    const {options,g}=setup();const other=reopen(options);
+    const send=vi.fn(async()=>({success:true}));
+    expect(await g.deliver({...data,timestamp:"one"},send)).toEqual({success:true});
+    expect(await other.deliver({...data,timestamp:"two"},send)).toEqual({success:true});
+    close(g);close(other);const newGuard=reopen(options);
+    expect(await newGuard.deliver(data,send)).toEqual({success:true});
+    expect(send).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({receiptDurability:"persistent",receiptId:expect.any(String)}));
+  });
+  it("claims before delivery, holds another connection, and coalesces locally",async()=>{
+    const {options,g}=setup();const other=reopen(options);
+    let resolve!:(value:{success:boolean})=>void;
+    const send=vi.fn(()=>new Promise<{success:boolean}>(r=>{resolve=r;}));
+    const first=g.deliver(data,send), duplicate=g.deliver(data,send);
+    expect(await other.deliver(data,send)).toEqual({success:false});
+    resolve({success:true});expect(await first).toEqual({success:true});
+    expect(await duplicate).toEqual({success:true});expect(send).toHaveBeenCalledOnce();
+  });
+  it("never retries an unresolved pending receipt after an interrupted process",async()=>{
+    const {options,g}=setup();let resolve!:(value:{success:boolean})=>void;
+    const send=vi.fn(()=>new Promise<{success:boolean}>(r=>{resolve=r;}));
+    const pending=g.deliver(data,send);await Promise.resolve();close(g);
+    const reopened=reopen(options);
+    expect(await reopened.deliver(data,send)).toEqual({success:false});
+    resolve({success:true});expect(await pending).toEqual({success:false});
+    expect(await reopened.deliver(data,send)).toEqual({success:false});
+    expect(send).toHaveBeenCalledOnce();
+  });
+  it("retains failed and uncertain claims even after accepted receipt expiry",async()=>{
+    let now=1000;const {options,g}=setup({now:()=>now,acceptedTtlMs:100});
+    const send=vi.fn().mockRejectedValue(new Error("synthetic"));
+    expect(await g.deliver(data,send)).toEqual({success:false});
+    close(g);now+=1000000;const reopened=reopen(options);
+    expect(await reopened.deliver(data,send)).toEqual({success:false});expect(send).toHaveBeenCalledOnce();
+  });
+  it("permits distinct intent and expires only accepted receipts",async()=>{
+    let now=1000;const {g}=setup({now:()=>now,acceptedTtlMs:100});const send=vi.fn(async()=>({success:true}));
+    await g.deliver(data,send);await g.deliver({...data,message:"new intent"},send);
+    now+=99;await g.deliver(data,send);expect(send).toHaveBeenCalledTimes(2);
+    now++;await g.deliver(data,send);expect(send).toHaveBeenCalledTimes(3);
+  });
+  it("fails closed at capacity and during global rolling admission limit",async()=>{
+    const {g}=setup({maxEntries:1});const {g:rate}=setup({maxRecent:1});
+    const send=vi.fn(async()=>({success:true}));
+    for(const store of [g,rate]) {
+      await store.deliver(data,send);
+      expect(await store.deliver({...data,email:"second@example.invalid"},send)).toEqual({success:false});
+      expect(await store.deliver(data,send)).toEqual({success:true});
+    }
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+  it("refuses missing files, unsafe permissions, reinitialization and changed HMAC keys",()=>{
+    const {options,g,dir}=setup();close(g);
+    expect(()=>guard({...options,path:join(dir,"missing.sqlite")})).toThrow();
+    expect(()=>guard({...options,key:"cd".repeat(32)})).toThrow();
+    expect(()=>guard({...options,initialize:true})).toThrow();
+    chmodSync(options.path,0o644);expect(()=>guard(options)).toThrow();
+  });
+  it("does not store raw contact values on disk",async()=>{
+    const {options,g}=setup();await g.deliver({...data,message:"synthetic-secret-body"},async()=>({success:true}));close(g);
+    const file=readFileSync(options.path).toString("utf8");
+    expect(file).not.toContain(data.email);expect(file).not.toContain(data.name);expect(file).not.toContain("synthetic-secret-body");
+  });
+  it("does not fall back to memory when configured storage is unavailable",async()=>{
+    vi.stubEnv("WEBSITE_RECEIPT_MODE","durable");vi.stubEnv("WEBSITE_RECEIPT_DB_PATH","");vi.stubEnv("WEBSITE_RECEIPT_HMAC_KEY","");
+    const send=vi.fn(async()=>({success:true}));
+    expect(await deliverWebsiteInquiry(data,send)).toEqual({success:false});expect(send).not.toHaveBeenCalled();
+  });
+});

@@ -54,3 +54,32 @@ export function colorContrast(a: string,b: string): number {
 export function accessibleInk(background: string): string {
   return colorContrast(background,"#000000")>=colorContrast(background,"#FFFFFF")?"#000000":"#FFFFFF";
 }
+
+/** Pure review preparation. No registry writes, domain claims, billing, or integrations.
+ * Caller must provide broker-approved evidence from a restricted system; this function
+ * validates consistency, not the truth or authenticity of the supplied evidence.
+ */
+export type AgentSiteReviewContext = {
+  approvedBrokerageId:string;
+  approvedBrokerageName:string;
+  approvedTier:SiteTier;
+  approvedAddons:readonly SiteAddon[];
+  approvedAssets:readonly string[];
+  identityAndLicenseReviewed:boolean;
+  reservedSlugs:readonly string[];
+  existingSites:readonly Pick<AgentWebsiteProfile,"siteId"|"slug">[];
+};
+export function prepareAgentSiteReview(input:unknown,context:AgentSiteReviewContext) {
+  const parsed=agentWebsiteProfileSchema.safeParse(input);
+  if(!parsed.success) return {status:"held" as const,reasons:["invalid_profile"]};
+  const profile=parsed.data;
+  const reasons:string[]=[];
+  if(profile.brokerageId!==context.approvedBrokerageId || profile.brokerageName!==context.approvedBrokerageName || !context.identityAndLicenseReviewed) reasons.push("brokerage_or_identity_review");
+  if(profile.tier!==context.approvedTier || profile.addons.some(a=>!context.approvedAddons.includes(a))) reasons.push("feature_approval");
+  if(context.existingSites.some(x=>x.siteId===profile.siteId || x.slug===profile.slug) || context.reservedSlugs.includes(profile.slug)) reasons.push("site_or_slug_conflict");
+  for(const path of [profile.branding.heroImage,profile.branding.logo,profile.branding.portrait]) {
+    if(path && !context.approvedAssets.includes(path)) {reasons.push("asset_approval");break;}
+  }
+  if(reasons.length) return {status:"held" as const,reasons};
+  return {status:"ready_for_manual_review" as const,profile,features:[...enabledPresentationFeatures(profile)],capabilities:PREVIEW_CAPABILITIES};
+}

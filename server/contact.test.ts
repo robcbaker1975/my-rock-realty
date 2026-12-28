@@ -73,6 +73,7 @@ describe("contact.submit", () => {
     expect(payload.receiptId).toMatch(/^[a-f0-9-]{36}$/);
     expect(payload.receiptId).not.toBe("forged-id");
     expect(payload.serverReceivedAt).toBeDefined();
+    expect(payload.receiptDurability).toBe("process");
   });
   it("rejects submission without a name", async () => {
     const ctx = createPublicContext();

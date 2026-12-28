@@ -13,6 +13,7 @@ export interface ContactFormData {
   // Server-owned receipt metadata (never accepted as public input).
   receiptId?: string;
   serverReceivedAt?: string;
+  receiptDurability?: "process" | "persistent";
   // Attribution fields
   source?: string;
   page_url?: string;

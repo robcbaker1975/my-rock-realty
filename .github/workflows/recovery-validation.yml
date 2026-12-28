@@ -39,7 +39,7 @@ jobs:
         if: always() && steps.install.outcome == 'success'
         shell: bash
         run: |
-          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm exec vitest run server/contact.delivery.test.ts server/ghl.delivery.test.ts server/websiteInquiry.test.ts server/seoCanonical.test.ts server/agentWebsitePreview.test.ts server/contact.test.ts server/auth.logout.test.ts server/auth.retirement.test.ts
+          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm exec vitest run server/contact.delivery.test.ts server/ghl.delivery.test.ts server/websiteInquiry.test.ts server/persistentInquiryReceipt.test.ts server/seoCanonical.test.ts server/agentWebsitePreview.test.ts server/contact.test.ts server/auth.logout.test.ts server/auth.retirement.test.ts
       - name: Type check
         if: always() && steps.install.outcome == 'success'
         shell: bash

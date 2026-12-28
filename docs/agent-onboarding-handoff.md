@@ -16,3 +16,6 @@ Use the existing website inquiry receipt (website-inquiry.v1), retaining source,
  
 ## Release gates
 No stage changes, duplicate pipeline creation, live imports, permission changes, outreach, site provisioning or deployment follow merely from submitting a website inquiry. CRM field mapping, exact lifecycle and native execution remain pending Nexus acceptance. Real license evidence and confidential onboarding documents belong in approved restricted systems, never a public website form or repository.
+
+## Isolated profile review preparation
+The pure prepareAgentSiteReview helper now checks approved brokerage identity/name, documented identity/license-review assertion, exact tier and allowed add-ons, approved local branding asset paths, duplicate site IDs/slugs across the supplied registry and reserved slugs. It does not verify a license, authenticate evidence, reserve a slug, write to a registry, or provision a website. Use only trusted internal context, never browser-supplied approvals; the fixtures are synthetic. A future restricted provisioning service must enforce atomic uniqueness, tenancy isolation, authenticated approvals, domain verification, branding/IDX rights and rollback. No public provisioning endpoint is introduced.

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sendToGHL } from "./_core/ghl";
 import { FORM_VARIANTS } from "../client/src/lib/formVariants";
 
-const data = { name: "Synthetic Tester", email: "qa@example.invalid", phone: "555-0100", interests: [] };
+const data = { name: "Synthetic Tester", email: "qa@example.invalid", phone: "555-0100", interests: [], receiptDurability:"persistent" as const, receiptId:"00000000-0000-4000-8000-000000000001" };
 const mockedFetch = vi.fn();
 const ack = (json: unknown) => ({ ok: true, json: async () => json });
 const contact = () => mockedFetch.mockResolvedValueOnce(ack({ contact: { id: "qa-contact" } }));
@@ -12,6 +12,7 @@ describe("controlled CRM intake", () => {
   beforeEach(() => {
     mockedFetch.mockReset();
     vi.stubGlobal("fetch", mockedFetch);
+    vi.stubEnv("WEBSITE_RECEIPT_MODE", "durable");
     vi.stubEnv("GHL_WEBSITE_CAPTURE_APPROVED", "true");
     vi.stubEnv("GHL_WEBSITE_AUTOMATION_ISOLATION_APPROVED", "true");
     vi.stubEnv("GHL_WEBSITE_APPROVED_LOCATION_ID", "qa-location");
@@ -27,6 +28,10 @@ describe("controlled CRM intake", () => {
   it.each([["GHL_WEBSITE_CAPTURE_APPROVED","false"],["GHL_WEBSITE_AUTOMATION_ISOLATION_APPROVED","false"],["GHL_WEBSITE_APPROVED_LOCATION_ID","wrong-location"],["GHL_WEBSITE_NOTE_USER_ID",""],["GHL_API_BASE_URL","https://qa.example.invalid"]])("holds invalid %s", async (key, value) => {
     vi.stubEnv(key, value);
     expect((await sendToGHL(data)).status).toBe("skipped");
+    expect(mockedFetch).not.toHaveBeenCalled();
+  });
+  it.each(["process",undefined] as const)("holds non-durable receipt %s",async receiptDurability=>{
+    expect((await sendToGHL({...data,receiptDurability})).status).toBe("skipped");
     expect(mockedFetch).not.toHaveBeenCalled();
   });
   it("holds unknown categories even with CRM credentials",async()=>{

@@ -11,7 +11,7 @@ export function createInquiryReceiptGuard({ttlMs=15*60*1000,maxEntries=2048,now=
   const entries=new Map<string,{settledAt?:number; result:Promise<ContactResult>}>();
   function fingerprint(data: ContactFormData) {
     // The router validates the fields. Browser time is not submission identity.
-    const {timestamp, receiptId, serverReceivedAt, ...details}=data;
+    const {timestamp, receiptId, serverReceivedAt, receiptDurability, ...details}=data;
     const canonical=Object.entries(details).filter(([,v])=>v!==undefined).sort(([a],[b])=>a.localeCompare(b));
     return createHmac("sha256",key).update(JSON.stringify(canonical)).digest("hex");
   }
@@ -24,10 +24,22 @@ export function createInquiryReceiptGuard({ttlMs=15*60*1000,maxEntries=2048,now=
     // Never evict unresolved claims or silently retry when capacity is exhausted.
     if(entries.size>=maxEntries) return Promise.resolve({success:false});
     const receiptId=randomUUID();
-    const payload={...data,receiptId,serverReceivedAt:new Date(time).toISOString()};
+    const payload={...data,receiptId,serverReceivedAt:new Date(time).toISOString(),receiptDurability:"process" as const};
     const entry:{settledAt?:number; result:Promise<ContactResult>}={result:Promise.resolve().then(()=>send(payload)).then(r=>({success:r.success===true})).catch(()=>({success:false})).finally(()=>{entry.settledAt=now();})};
     entries.set(hash,entry);
     return entry.result;
   };
 }
-export const deliverWebsiteInquiry = createInquiryReceiptGuard();
+const memoryGuard=createInquiryReceiptGuard();
+let durable:Promise<ReturnType<typeof import("./persistentInquiryReceipt").createPersistentInquiryReceiptGuard>>|undefined;
+export async function deliverWebsiteInquiry(data:ContactFormData,send:(data:ContactFormData)=>Promise<ContactResult>):Promise<ContactResult> {
+  const mode=process.env.WEBSITE_RECEIPT_MODE || "memory";
+  if(mode==="memory") return memoryGuard(data,send);
+  if(mode!=="durable") return {success:false};
+  try {
+    durable ??= import("./persistentInquiryReceipt").then(m=>m.createPersistentInquiryReceiptGuard({
+      path:process.env.WEBSITE_RECEIPT_DB_PATH||"",key:process.env.WEBSITE_RECEIPT_HMAC_KEY||"",
+    }));
+    return await (await durable).deliver(data,send);
+  } catch {return {success:false};}
+}

@@ -27,6 +27,7 @@ export function formatLeadEvidence(data: ContactFormData): string {
     "WEBSITE INQUIRY — REVIEW BEFORE AUTOMATED OUTREACH",
     `Intake schema: ${WEBSITE_INQUIRY_VERSION}`,
     `Website receipt ID: ${data.receiptId || "Not assigned (legacy/direct test)"}`,
+    `Receipt durability: ${data.receiptDurability || "unverified"}`,
     `Inquiry category (reported): ${classifyWebsiteInquiry(data.form_type, data.type)}`,
     "Release: manual review only; no CRM stage or campaign authorization.",
     `Form Type: ${data.form_type || data.type || "General Inquiry"}`,

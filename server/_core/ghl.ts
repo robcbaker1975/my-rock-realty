@@ -21,6 +21,9 @@ export async function sendToGHL(data: ContactFormData): Promise<GHLDiag> {
   if (process.env.GHL_WEBSITE_CAPTURE_APPROVED !== "true") {
     return { status: "skipped", reason: "Website CRM capture is held pending approval" };
   }
+  if(data.receiptDurability!=="persistent" || !/^[a-f0-9-]{36}$/.test(data.receiptId||"") || process.env.WEBSITE_RECEIPT_MODE!=="durable") {
+    return {status:"skipped",reason:"Durable server receipt required"};
+  }
   // A contact upsert itself can trigger remote workflows. A separately verified,
   // exact location and automation-isolation approval are mandatory.
   if(process.env.GHL_WEBSITE_AUTOMATION_ISOLATION_APPROVED !== "true" || classifyWebsiteInquiry(data.form_type,data.type)==="unknown_review") {
