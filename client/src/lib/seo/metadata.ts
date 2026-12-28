@@ -1,3 +1,4 @@
+import { canonicalIndexablePath } from "./canonicalPaths";
 import type {
   MetaProps,
   OpenGraphImage,
@@ -15,7 +16,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   defaultTitle: 'MyRockHomes.com',
   defaultDescription:
     'Denver-first real estate authority platform for homes, neighborhoods, suburbs, property types, guides, comparisons, and relocation.',
-  defaultImage: 'https://myrockhomes.com/og/default.jpg',
+  defaultImage: 'https://myrockhomes.com/media/denver-aerial.jpg',
   twitterHandle: '@myrockhomes',
 };
 
@@ -76,7 +77,15 @@ export function buildCanonicalUrl(
 ): string {
   const config = resolveSiteConfig(siteConfig);
   const candidate = input.canonicalUrl || input.path || '/';
-  return toAbsoluteUrl(candidate, config.siteUrl);
+  const absolute = toAbsoluteUrl(candidate, config.siteUrl);
+  try {
+    const url = new URL(absolute);
+    if (url.origin === "https://myrockhomes.com" && new URL(config.siteUrl).origin === url.origin) {
+      const path = canonicalIndexablePath(url.pathname);
+      if (path) return url.origin + path;
+    }
+  } catch { /* retain existing fallback */ }
+  return absolute;
 }
 
 export function buildRobotsContent(robots?: RobotsDirectives): string {

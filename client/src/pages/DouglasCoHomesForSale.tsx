@@ -8,6 +8,7 @@
 
 import { useState, useEffect } from "react";
 import SeoHead from "@/components/seo/SeoHead";
+import MarketInquiry from "@/components/MarketInquiry";
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import { buildFAQPageSchema } from "@/lib/seo/schema";
 import {
@@ -222,20 +223,20 @@ export default function DouglasCoHomesForSale() {
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <a
-                href="mailto:rob@myrockhomes.com?subject=Douglas County Home Buying Consultation"
+                href="#market-inquiry"
                 className="inline-flex items-center justify-center gap-2 font-semibold rounded transition-all duration-200 bg-gold text-charcoal hover:bg-gold-light hover:shadow-lg px-7 py-4 text-[15px] sm:text-base no-underline"
                 style={{ fontFamily: "'Outfit', sans-serif" }}
               >
                 <Calendar size={16} />
-                Schedule a Home Buying Consultation
+                Request a Home Buying Consultation
               </a>
               <a
-                href="mailto:rob@myrockhomes.com?subject=New Douglas County Listings — Alert Request"
+                href="#market-inquiry"
                 className="inline-flex items-center justify-center gap-2 font-semibold rounded transition-all duration-200 border-2 border-gold text-gold hover:bg-gold hover:text-charcoal px-6 py-3 text-sm no-underline"
                 style={{ fontFamily: "'Outfit', sans-serif" }}
               >
                 <Bell size={15} />
-                Get Alerts for New Douglas County Homes
+                Ask about Douglas County listing alerts
               </a>
             </div>
           </div>
@@ -394,7 +395,7 @@ export default function DouglasCoHomesForSale() {
               Looking for homes in a specific price range? Rob can help you understand what's available and what to expect at each price point in the Douglas County market.
             </p>
             <a
-              href="mailto:rob@myrockhomes.com?subject=Douglas County Homes — Price Range Question"
+              href="#market-inquiry"
               className="inline-flex items-center gap-2 text-gold font-semibold text-sm hover:underline"
               style={{ fontFamily: "'Outfit', sans-serif" }}
             >
@@ -440,19 +441,19 @@ export default function DouglasCoHomesForSale() {
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <a
-              href="mailto:rob@myrockhomes.com?subject=Douglas County Home Buying Consultation"
+              href="#market-inquiry"
               className="inline-flex items-center justify-center gap-2 font-semibold rounded transition-all duration-200 bg-gold text-charcoal hover:bg-gold-light hover:shadow-lg px-7 py-4 text-[15px] sm:text-base no-underline"
               style={{ fontFamily: "'Outfit', sans-serif" }}
             >
               <Calendar size={16} />
-              Schedule a Home Buying Consultation
+              Request a Home Buying Consultation
             </a>
             <a
-              href="mailto:rob@myrockhomes.com?subject=New Douglas County Listings — Browse Request"
+              href="/listing-results"
               className="inline-flex items-center justify-center gap-2 font-semibold rounded transition-all duration-200 border-2 border-gold text-gold hover:bg-gold hover:text-charcoal px-6 py-3 text-sm no-underline"
               style={{ fontFamily: "'Outfit', sans-serif" }}
             >
-              Browse New Douglas County Listings
+              Search listings — select your area
               <ArrowRight size={14} />
             </a>
           </div>
@@ -476,6 +477,7 @@ export default function DouglasCoHomesForSale() {
       {/* ═══════════════════════════════════════════════════
           FOOTER
       ═══════════════════════════════════════════════════ */}
+      <MarketInquiry market="Douglas County" />
       <footer className="bg-charcoal/95 border-t border-white/5 py-8">
         <div className="container max-w-4xl mx-auto">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-cream/40 text-xs">

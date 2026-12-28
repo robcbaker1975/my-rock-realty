@@ -7,6 +7,7 @@
 import { useState, useEffect } from "react";
 import BuyingBuddyWidget from "@/components/BuyingBuddyWidget";
 import SeoHead from "@/components/seo/SeoHead";
+import MarketInquiry from "@/components/MarketInquiry";
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import { buildFAQPageSchema } from "@/lib/seo/schema";
 import {
@@ -125,12 +126,12 @@ export default function DenverHomesForSale() {
             A practical guide to Denver real estate — helping buyers decide whether Denver belongs at the center of their search, and if it does, what kind of search it should actually be.
           </p>
           <div className="flex flex-col sm:flex-row gap-4">
-            <a href="mailto:rob@myrockhomes.com?subject=Denver Home Buying Consultation" className="inline-flex items-center justify-center gap-2 font-semibold rounded bg-gold text-charcoal hover:bg-yellow-400 px-7 py-4 text-[15px] sm:text-base no-underline" style={{ fontFamily: "'Outfit', sans-serif" }}>
+            <a href="#market-inquiry" className="inline-flex items-center justify-center gap-2 font-semibold rounded bg-gold text-charcoal hover:bg-yellow-400 px-7 py-4 text-[15px] sm:text-base no-underline" style={{ fontFamily: "'Outfit', sans-serif" }}>
               Schedule a Consultation
               <ArrowRight size={18} />
             </a>
-            <a href="mailto:rob@myrockhomes.com?subject=Denver Listings — Alert Request" className="inline-flex items-center justify-center gap-2 font-semibold rounded border-2 border-gold text-gold hover:bg-gold hover:text-charcoal px-7 py-4 text-[15px] sm:text-base no-underline" style={{ fontFamily: "'Outfit', sans-serif" }}>
-              Get Alerts for New Denver Homes
+            <a href="#market-inquiry" className="inline-flex items-center justify-center gap-2 font-semibold rounded border-2 border-gold text-gold hover:bg-gold hover:text-charcoal px-7 py-4 text-[15px] sm:text-base no-underline" style={{ fontFamily: "'Outfit', sans-serif" }}>
+              Ask about Denver listing alerts
               <ArrowRight size={18} />
             </a>
           </div>
@@ -408,8 +409,8 @@ export default function DenverHomesForSale() {
           <p className="text-cream/60 text-sm leading-relaxed mb-8">
             We can talk through city versus suburb, neighborhood identity versus practical fit, home type, budget comfort, and which tradeoffs are actually worth making for you.
           </p>
-          <a href="mailto:rob@myrockhomes.com?subject=Denver Home Buying Consultation" className="inline-flex items-center justify-center gap-2 font-semibold rounded bg-gold text-charcoal hover:bg-yellow-400 px-7 py-4 text-[15px] sm:text-base no-underline" style={{ fontFamily: "'Outfit', sans-serif" }}>
-            Schedule a Home Buying Consultation
+          <a href="#market-inquiry" className="inline-flex items-center justify-center gap-2 font-semibold rounded bg-gold text-charcoal hover:bg-yellow-400 px-7 py-4 text-[15px] sm:text-base no-underline" style={{ fontFamily: "'Outfit', sans-serif" }}>
+            Request a Home Buying Consultation
             <ArrowRight size={18} />
           </a>
           <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center text-cream/50 text-xs">
@@ -428,6 +429,7 @@ export default function DenverHomesForSale() {
           </div>
         </div>
       </section>
+      <MarketInquiry market="Denver" />
     </div>
   );
 }

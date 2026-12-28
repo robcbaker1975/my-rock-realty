@@ -8,6 +8,7 @@
  */
 import { useState } from "react";
 import SeoHead from "@/components/seo/SeoHead";
+import MarketInquiry from "@/components/MarketInquiry";
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import { buildFAQPageSchema } from "@/lib/seo/schema";
 import { motion } from "framer-motion";
@@ -552,11 +553,11 @@ export default function FortCollinsCoHomesForSale() {
               {[
                 {
                   label: "Talk to Rob About Fort Collins vs the Nearby Options →",
-                  href: "/#contact",
+                  href: "#market-inquiry",
                 },
                 {
-                  label: "Start Narrowing Fort Collins Against the Other Paths →",
-                  href: "/#contact",
+                  label: "Search listings — select Fort Collins →",
+                  href: "/listing-results",
                 },
               ].map((link, idx) => (
                 <a
@@ -634,6 +635,7 @@ export default function FortCollinsCoHomesForSale() {
           </motion.div>
         </div>
       </section>
+      <MarketInquiry market="Fort Collins" />
     </div>
   );
 }

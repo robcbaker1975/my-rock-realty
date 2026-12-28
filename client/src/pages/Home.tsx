@@ -18,6 +18,7 @@ import TrustSection from "@/components/TrustSection";
 import BuyersSection from "@/components/BuyersSection";
 import SellersSection from "@/components/SellersSection";
 import RelocationsSection from "@/components/RelocationsSection";
+import MarketDirectory from "@/components/MarketDirectory";
 import WorkshopSection from "@/components/WorkshopSection";
 import AboutSection from "@/components/AboutSection";
 import ProcessSection from "@/components/ProcessSection";
@@ -83,6 +84,7 @@ export default function Home() {
         <SellersSection />
         {/* Moving to Colorado */}
         <RelocationsSection />
+        <MarketDirectory />
 
         {/* Why People Work With Me */}
         <TrustSection />

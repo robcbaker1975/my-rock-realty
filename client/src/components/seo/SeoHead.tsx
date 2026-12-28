@@ -151,6 +151,17 @@ export default function SeoHead({
 
     document.title = resolvedMetadata.title;
 
+    // Replace prerendered equivalents rather than append competing metadata.
+    // Leave verification, security and other unrelated tags unchanged.
+    head.querySelectorAll<HTMLLinkElement>('link[rel="canonical"]').forEach(el => {
+      if (el.getAttribute(OWNER_ATTR) !== OWNER_VALUE) el.remove();
+    });
+    head.querySelectorAll<HTMLMetaElement>('meta[name], meta[property]').forEach(el => {
+      const key = (el.getAttribute('name') || el.getAttribute('property') || '').toLowerCase();
+      if (el.getAttribute(OWNER_ATTR) !== OWNER_VALUE &&
+          (key === 'description' || key === 'robots' || key.startsWith('og:') || key.startsWith('twitter:'))) el.remove();
+    });
+
     managedNodes.push(
       setManagedMeta(head, 'description', resolvedMetadata.description, 'name', 'description'),
     );
@@ -242,6 +253,7 @@ export default function SeoHead({
       }
     });
 
+    managedNodes.push(setManagedMeta(head, 'twitter:url', resolvedMetadata.canonicalUrl, 'name', 'twitter:url'));
     managedNodes.push(
       setManagedMeta(head, 'twitter:card', resolvedMetadata.twitter.card, 'name', 'twitter:card'),
     );

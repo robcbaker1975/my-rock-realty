@@ -7,6 +7,7 @@
 
 import { useState, useEffect } from "react";
 import SeoHead from "@/components/seo/SeoHead";
+import MarketInquiry from "@/components/MarketInquiry";
 import { buildFAQPageSchema } from "@/lib/seo/schema";
 import { ArrowRight, ChevronDown } from "lucide-react";
 
@@ -447,7 +448,7 @@ export default function ColoradoSpringsCoHomesForSale() {
             My Rock Realty can help you narrow the search with clear strategy, real-world guidance, and a no-pressure conversation.
           </p>
           <a
-            href="/#contact"
+            href="#market-inquiry"
             className="inline-flex items-center gap-2 bg-gold text-charcoal font-semibold text-sm px-6 py-3 rounded-lg hover:bg-gold/90 transition-colors mb-8"
             style={{ fontFamily: "'Outfit', sans-serif" }}
           >
@@ -460,7 +461,7 @@ export default function ColoradoSpringsCoHomesForSale() {
             </p>
             <ul className="space-y-2" style={{ fontFamily: "'Libre Franklin', sans-serif" }}>
               {[
-                { text: "browse Colorado Springs homes for sale", href: "/colorado-springs-co-homes-for-sale" },
+                { text: "search listings — select Colorado Springs", href: "/listing-results" },
                 { text: "join the Colorado Home Buying Workshop", href: "/colorado-home-buying-workshop" },
                 { text: "explore military relocation help", href: "/military-relocation/" },
               ].map((link) => (
@@ -481,6 +482,7 @@ export default function ColoradoSpringsCoHomesForSale() {
       {/* ═══════════════════════════════════════════════════
           FOOTER
       ═══════════════════════════════════════════════════ */}
+      <MarketInquiry market="Colorado Springs" />
       <footer className="bg-charcoal border-t border-white/10 py-8">
         <div className="container text-center">
           <p

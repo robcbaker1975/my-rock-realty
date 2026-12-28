@@ -8,6 +8,7 @@
  */
 import { useState } from "react";
 import SeoHead from "@/components/seo/SeoHead";
+import MarketInquiry from "@/components/MarketInquiry";
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import { buildFAQPageSchema } from "@/lib/seo/schema";
 import { motion } from "framer-motion";
@@ -794,10 +795,10 @@ export default function BoulderHomesForSale() {
             </h2>
             <div className="space-y-3">
               {[
-                { label: "Talk to Rob About Boulder →", href: "/#contact" },
+                { label: "Talk to Rob About Boulder →", href: "#market-inquiry" },
                 {
-                  label: "Browse Boulder Homes →",
-                  href: "/boulder-co-homes-for-sale",
+                  label: "Search listings — select Boulder →",
+                  href: "/listing-results",
                 },
                 {
                   label: "Colorado Home Buying Workshop →",
@@ -817,6 +818,7 @@ export default function BoulderHomesForSale() {
           </motion.div>
         </div>
       </section>
+      <MarketInquiry market="Boulder" />
     </div>
   );
 }

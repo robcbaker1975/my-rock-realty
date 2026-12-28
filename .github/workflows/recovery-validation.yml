@@ -39,7 +39,7 @@ jobs:
         if: always() && steps.install.outcome == 'success'
         shell: bash
         run: |
-          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm exec vitest run server/contact.delivery.test.ts server/ghl.delivery.test.ts server/websiteInquiry.test.ts server/contact.test.ts server/auth.logout.test.ts server/auth.retirement.test.ts
+          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm exec vitest run server/contact.delivery.test.ts server/ghl.delivery.test.ts server/websiteInquiry.test.ts server/seoCanonical.test.ts server/contact.test.ts server/auth.logout.test.ts server/auth.retirement.test.ts
       - name: Type check
         if: always() && steps.install.outcome == 'success'
         shell: bash
@@ -250,6 +250,16 @@ jobs:
           status, kind, body = request('/military-relocation/')
           assert status == 200 and b'data-inquiry-form="pcs"' in body and b'id="contact-rob"' in body
           print('PASS civilian and military relocation guide inquiry foundations, homepage paths and worksheet link')
+          market_paths = ["/denver-homes-for-sale/","/parker-co-homes-for-sale/","/douglas-co-homes-for-sale/","/colorado-springs-co-homes-for-sale","/fort-collins-co-homes-for-sale/","/boulder-homes-for-sale/"]
+          for path in market_paths:
+              status, kind, body = request(path)
+              assert status == 200 and b'id="market-inquiry"' in body and b'data-inquiry-form="buyer"' in body, path
+              assert b'href="#market-inquiry"' in body and ('href="' + path + '"').encode() in home_body, path
+          assert b'id="colorado-markets"' in home_body
+          for path in ["/denver-homes-for-sale/","/parker-co-homes-for-sale/","/douglas-co-homes-for-sale/","/castle-rock-co-homes-for-sale/","/highlands-ranch-co-homes-for-sale/","/littleton-co-homes-for-sale/","/arvada-co-homes-for-sale/","/golden-homes-for-sale/","/boulder-homes-for-sale/","/longmont-co-homes-for-sale/","/lafayette-co-homes-for-sale/","/louisville-co-homes-for-sale/","/niwot-co-real-estate/","/colorado-springs-co-homes-for-sale","/monument-co-real-estate/","/falcon-co-real-estate/","/peyton-co-real-estate/","/black-forest-co-real-estate/","/fountain-co-real-estate/","/fort-collins-co-homes-for-sale/","/loveland-co-homes-for-sale/","/windsor-co-real-estate/","/timnath-co-real-estate/","/wellington-co-real-estate/","/greeley-co-homes-for-sale/"]:
+              assert ('href="' + path + '"').encode() in home_body, path
+              assert ('https://myrockhomes.com' + path) in urls, path
+          print('PASS 25 canonical market directory links and 6 market-specific buyer inquiries')
           status, payload = trpc_request('/api/trpc/contact.submit', 'POST', json.dumps({'json':{'name':'Synthetic QA','email':'qa@example.invalid','interests':[]}}))
           assert status == 503 and payload['error']['json']['data']['code'] == 'SERVICE_UNAVAILABLE', (status, payload)
           assert '_diag' not in json.dumps(payload)

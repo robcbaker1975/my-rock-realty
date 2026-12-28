@@ -15,13 +15,14 @@ const militaryLinks = [
 
 // Navigation links for footer — page routes use <a href>, anchors use scrollTo
 const siteLinks = [
-  { label: "Home", href: "#hero", isRoute: false },
-  { label: "Buyers", href: "#buyers", isRoute: false },
-  { label: "Sellers", href: "#sellers", isRoute: false },
-  { label: "Relocations", href: "#relocations", isRoute: false },
+  { label: "Home", href: "/", isRoute: true },
+  { label: "Buyers", href: "/buying-a-home-colorado/", isRoute: true },
+  { label: "Sellers", href: "/selling-a-home-in-colorado/", isRoute: true },
+  { label: "Relocations", href: "/#relocations", isRoute: true },
   { label: "Workshop", href: "/colorado-home-buying-workshop", isRoute: true },
-  { label: "About", href: "#about", isRoute: false },
-  { label: "Contact", href: "#contact", isRoute: false },
+  { label: "Colorado markets", href: "/#colorado-markets", isRoute: true },
+  { label: "About", href: "/#about", isRoute: true },
+  { label: "Contact", href: "/#contact", isRoute: true },
 ];
 
 const marketLinks = [

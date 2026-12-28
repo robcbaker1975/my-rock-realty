@@ -107,6 +107,15 @@ try {
   }
   await testForm("/","#contact form",false);
   await testForm("/selling-a-home-in-colorado/","[data-inquiry-form] form",true);
+  for (const path of ["/denver-homes-for-sale/","/parker-co-homes-for-sale/","/douglas-co-homes-for-sale/","/colorado-springs-co-homes-for-sale","/fort-collins-co-homes-for-sale/","/boulder-homes-for-sale/"]) {
+    await send("Page.navigate",{url:base+path});
+    await waitFor("location.pathname==="+JSON.stringify(path)+" && !!document.querySelector('link[data-seo-key=canonical]') && !!document.querySelector('#market-inquiry form')", "hydrated market form "+path);
+    const meta=await ev("(()=>({canonical:[...document.querySelectorAll('link[rel=canonical]')].map(e=>e.href), description:document.querySelectorAll('meta[name=description]').length, robots:document.querySelectorAll('meta[name=robots]').length, og: [...document.querySelectorAll('meta[property=\"og:url\"]')].map(e=>e.content), form:!!document.querySelector('#market-inquiry form')}))()");
+    assert.deepEqual(meta.canonical,["https://myrockhomes.com"+path]);
+    assert.deepEqual(meta.og,meta.canonical);
+    assert.equal(meta.description,1);assert.equal(meta.robots,1);assert.ok(meta.form);
+    console.log("PASS hydrated geographic canonical and buyer form",path);
+  }
   console.log("PASS local-only browser acceptance; blocked external requests:",blocked);
 } finally {
   ws?.close();proc.kill();await sleep(300);await rm(profile,{recursive:true,force:true}).catch(()=>{});

@@ -8,6 +8,7 @@
 
 import { useState } from "react";
 import SeoHead from "@/components/seo/SeoHead";
+import MarketInquiry from "@/components/MarketInquiry";
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import { buildFAQPageSchema } from "@/lib/seo/schema";
 import { motion } from "framer-motion";
@@ -76,7 +77,7 @@ function CTAButton({
 }) {
   return (
     <a
-      href="mailto:rob@myrockhomes.com?subject=Parker Home Buying Consultation"
+      href="#market-inquiry"
       className={`inline-flex items-center justify-center gap-2 font-semibold rounded transition-all duration-200 bg-gold text-charcoal hover:bg-gold-light hover:shadow-lg px-7 py-4 text-[15px] sm:text-base no-underline ${className}`}
       style={{ fontFamily: "'Outfit', sans-serif" }}
     >
@@ -149,11 +150,11 @@ export default function ParkerCoHomesForSale() {
             <div className="flex flex-col sm:flex-row gap-4">
               <CTAButton />
               <a
-                href="mailto:rob@myrockhomes.com?subject=Parker Listings — Alert Request"
+                href="#market-inquiry"
                 className="inline-flex items-center justify-center gap-2 font-semibold rounded transition-all duration-200 border-2 border-gold text-gold hover:bg-gold hover:text-charcoal px-7 py-4 text-[15px] sm:text-base no-underline"
                 style={{ fontFamily: "'Outfit', sans-serif" }}
               >
-                Get Alerts for New Parker Homes
+                Ask about Parker listing alerts
                 <ArrowRight size={18} />
               </a>
             </div>
@@ -585,11 +586,11 @@ export default function ParkerCoHomesForSale() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center mb-8">
               <CTAButton />
               <a
-                href="/denver-homes-for-sale"
+                href="/listing-results"
                 className="inline-flex items-center justify-center gap-2 font-semibold rounded transition-all duration-200 border-2 border-gold text-gold hover:bg-gold hover:text-charcoal px-7 py-4 text-[15px] sm:text-base no-underline"
                 style={{ fontFamily: "'Outfit', sans-serif" }}
               >
-                Browse Parker Listings
+                Search listings — select Parker
                 <ArrowRight size={18} />
               </a>
             </div>
@@ -612,6 +613,7 @@ export default function ParkerCoHomesForSale() {
           </motion.div>
         </div>
       </section>
+      <MarketInquiry market="Parker" />
     </div>
   );
 }
