@@ -43,7 +43,9 @@ try {
       void send("Fetch.continueRequest",{requestId});
     }
   });
-  await send("Page.enable");await send("Runtime.enable");await send("Fetch.enable",{patterns:[{urlPattern:"*"}]});
+  await send("Page.enable");await send("Runtime.enable");await send("Network.enable");
+  await send("Network.setExtraHTTPHeaders",{headers:{"X-Forwarded-Proto":"https"}});
+  await send("Fetch.enable",{patterns:[{urlPattern:"*"}]});
   const ev=async expression=>{
     const r=await send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
     if(r.exceptionDetails) throw Error(r.exceptionDetails.text);
