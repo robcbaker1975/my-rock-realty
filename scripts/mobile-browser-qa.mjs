@@ -224,7 +224,7 @@ try {
     assert.equal(intakeRequests,before);
     console.log("PASS agent template",slug,tier,width,"responsive branding, feature isolation, offline inquiry");
   }
-  for(const [width,height] of [[320,640],[390,844],[1440,900]]) {
+  // The gateway deliberately rejects proxy headers even on loopback.\n  await send("Network.setExtraHTTPHeaders",{headers:{}});\n  for(const [width,height] of [[320,640],[390,844],[1440,900]]) {
     await size(width,height,width<800);
     const before=intakeRequests, blockedBefore=blocked;
     await send("Page.navigate",{url:base+"/__portal-preview"});
