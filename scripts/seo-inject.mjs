@@ -3,10 +3,10 @@
  */
 
 export const OG_IMAGE_DEFAULT =
-  "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/og3-adjusted_cc925a31.png";
+  "https://myrockhomes.com/media/denver-aerial.jpg";
 
 export const OG_IMAGE_MILITARY =
-  "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/relocations-bg-KPyJJGfxXDepzsW2dzzYt2.webp";
+  "https://myrockhomes.com/colorado-mountain-road-hero.webp";
 
 export const BASE_SCHEMAS = [
   {

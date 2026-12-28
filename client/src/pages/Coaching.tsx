@@ -32,9 +32,9 @@ import {
 import LeadForm from "@/components/LeadForm";
 
 const LOGO_URL =
-  "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/logo-256-q90_82c472ae.webp";
+  "/logo-light.png";
 const HEADSHOT_URL =
-  "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/rob-headshot_a6a8b976.jpg";
+  "/media/rob-baker-headshot.jpg";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 20 },
@@ -121,7 +121,7 @@ export default function Coaching() {
         <div
           className="absolute inset-0 bg-cover bg-center"
           style={{
-            backgroundImage: `url(https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/hero-bg-dyEKuHhWXn8eKxpjETtCvy.webp)`,
+            backgroundImage: `url(/colorado-mountain-road-hero.webp)`,
             backgroundPosition: "center 30%",
           }}
         />
@@ -659,7 +659,7 @@ export default function Coaching() {
         <div
           className="absolute inset-0 bg-cover bg-center"
           style={{
-            backgroundImage: `url(https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/hero-bg-dyEKuHhWXn8eKxpjETtCvy.webp)`,
+            backgroundImage: `url(/colorado-mountain-road-hero.webp)`,
             backgroundPosition: "center 30%",
           }}
         />

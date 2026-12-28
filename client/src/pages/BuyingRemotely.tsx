@@ -12,7 +12,7 @@ import LeadForm from "@/components/LeadForm";
 import { motion } from "framer-motion";
 import { ArrowRight, ChevronDown, Phone, Mail, Video, Monitor, MapPin } from "lucide-react";
 
-const HERO_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/denver-rowhouses-hero_2f59d4ac.jpg";
+const HERO_BG = "/colorado-mountain-road-hero.webp";
 
 const faqContent = [
   {
@@ -100,7 +100,7 @@ export default function BuyingRemotely() {
           title: "Buying a Home Remotely | Colorado Remote Home Buying Support | My Rock Realty",
           description: "Remote home buying support for military and PCS buyers relocating to Colorado Springs and the Denver metro. Recorded video tours, live virtual tours, and in-person tour blocks for buyers who aren't yet local.",
           canonicalUrl: "https://myrockhomes.com/military-relocation/buying-remotely/",
-          image: "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/relocations-bg-KPyJJGfxXDepzsW2dzzYt2.webp",
+          image: "https://myrockhomes.com/colorado-mountain-road-hero.webp",
         }}
         schema={[faqSchema]}
         />

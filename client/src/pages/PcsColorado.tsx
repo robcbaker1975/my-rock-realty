@@ -21,7 +21,7 @@ import {
   Compass,
 } from "lucide-react";
 
-const DENVER_HERO_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/denver-rowhouses-hero_2f59d4ac.jpg";
+const DENVER_HERO_BG = "/colorado-mountain-road-hero.webp";
 
 /* ─── FAQ Content ─── */
 const faqContent = [
@@ -100,7 +100,7 @@ export default function PcsColorado() {
           title: "PCS to Colorado: Military Homebuying Guide | My Rock Realty",
           description: "Practical guidance for military buyers PCS-ing to Colorado. Covers PCS timing, rent vs. buy decisions, Colorado market orientation, and why local guidance matters.",
           canonicalUrl: "https://myrockhomes.com/military-relocation/pcs-colorado/",
-          image: "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/relocations-bg-KPyJJGfxXDepzsW2dzzYt2.webp",
+          image: "https://myrockhomes.com/colorado-mountain-road-hero.webp",
         }}
         schema={[faqSchema]}
         />

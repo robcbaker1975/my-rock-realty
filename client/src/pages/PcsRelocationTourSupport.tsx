@@ -24,7 +24,7 @@ import {
   Star,
 } from "lucide-react";
 
-const HERO_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/denver-rowhouses-hero_2f59d4ac.jpg";
+const HERO_BG = "/colorado-mountain-road-hero.webp";
 
 /* ─── FAQ Content ─── */
 const faqContent = [
@@ -262,7 +262,7 @@ export default function PcsRelocationTourSupport() {
           canonicalUrl:
             "https://myrockhomes.com/military-relocation/pcs-relocation-tour-support/",
           image:
-            "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/relocations-bg-KPyJJGfxXDepzsW2dzzYt2.webp",
+            "https://myrockhomes.com/colorado-mountain-road-hero.webp",
         }}
         schema={[faqSchema]}
       />

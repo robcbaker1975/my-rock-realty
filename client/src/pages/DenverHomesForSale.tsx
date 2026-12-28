@@ -18,7 +18,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 
-const DENVER_HERO_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/denver-rowhouses-hero_2f59d4ac.jpg";
+const DENVER_HERO_BG = "/colorado-mountain-road-hero.webp";
 
 const faqContent = [
   {
@@ -115,7 +115,7 @@ export default function DenverHomesForSale() {
       </div>
 
       <section className="relative bg-charcoal overflow-hidden" style={{ minHeight: "420px" }}>
-        <img src={DENVER_HERO_BG} alt="Row houses along a residential street in Denver" className="absolute inset-0 w-full h-full object-cover object-center" width="1600" height="900" />
+        <img src={DENVER_HERO_BG} alt="" className="absolute inset-0 w-full h-full object-cover object-center" width="1600" height="900" />
         <div className="absolute inset-0 bg-charcoal/70" />
         <div className="relative container py-20 sm:py-28">
           <h1 className="text-4xl sm:text-5xl font-bold text-cream mb-6 leading-tight" style={{ fontFamily: "'Outfit', sans-serif" }}>

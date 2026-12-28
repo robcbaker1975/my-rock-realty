@@ -12,7 +12,7 @@ import { buildFAQPageSchema } from "@/lib/seo/schema";
 import { motion } from "framer-motion";
 import { ArrowRight, MapPin, Home, ChevronDown, Phone, Mail, Compass } from "lucide-react";
 
-const HERO_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/denver-rowhouses-hero_2f59d4ac.jpg";
+const HERO_BG = "/colorado-mountain-road-hero.webp";
 
 const faqContent = [
   {
@@ -78,7 +78,7 @@ export default function FortCarson() {
           title: "Fort Carson Relocation Guide | Colorado Springs Real Estate | My Rock Realty",
           description: "Practical relocation guidance for buyers moving to Fort Carson and the Colorado Springs area. PCS planning, neighborhood orientation, and local market context for military families.",
           canonicalUrl: "https://myrockhomes.com/military-relocation/fort-carson/",
-          image: "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/relocations-bg-KPyJJGfxXDepzsW2dzzYt2.webp",
+          image: "https://myrockhomes.com/colorado-mountain-road-hero.webp",
         }}
         schema={[faqSchema]}
         />

@@ -10,9 +10,9 @@ import { ChevronDown, Clock, MapPin, DollarSign, Star, ArrowRight, Phone, Mail, 
 // SSR-safe: suppress tRPC-dependent components during server-side rendering
 const isSSR = typeof window === "undefined";
 
-const LOGO_URL = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/logo-256-q90_82c472ae.webp";
-const HEADSHOT_URL = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/rob-headshot_a6a8b976.jpg";
-const WORKSHOP_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/workshop-section-Yp8jnnKmpb9X4Au9XRWi4s.webp";
+const LOGO_URL = "/logo-light.png";
+const HEADSHOT_URL = "/media/rob-baker-headshot.jpg";
+const WORKSHOP_BG = "/colorado-mountain-road-hero.webp";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 20 },
@@ -164,7 +164,7 @@ export default function WorkshopDraft() {
         {/* Premium hero background — Colorado mountains matching main site */}
         <div
           className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url(https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/hero-bg-dyEKuHhWXn8eKxpjETtCvy.webp)`, backgroundPosition: "center 30%" }}
+          style={{ backgroundImage: `url(/colorado-mountain-road-hero.webp)`, backgroundPosition: "center 30%" }}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-charcoal/75 via-charcoal/85 to-charcoal/95" />
 

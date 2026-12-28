@@ -8,8 +8,8 @@ import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import { useEffect } from "react";
 import { ArrowRight, Phone, Mail, ClipboardList, DollarSign, FileText, ChevronRight } from "lucide-react";
 
-const LOGO_URL = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/logo-256-q90_82c472ae.webp";
-const HERO_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/workshop-section-Yp8jnnKmpb9X4Au9XRWi4s.webp";
+const LOGO_URL = "/logo-light.png";
+const HERO_BG = "/colorado-mountain-road-hero.webp";
 
 const worksheets = [
   {
@@ -24,6 +24,7 @@ const worksheets = [
     href: "/colorado-home-buying-workshop/resources/needs-wants-dreams",
     cta: "Open Worksheet 1",
     external: false,
+    unavailable: false,
   },
   {
     number: "Step 2",
@@ -37,6 +38,7 @@ const worksheets = [
     href: "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/monthly-payment-comfort-worksheet_e42740c1.html",
     cta: "Open Worksheet 2",
     external: true,
+    unavailable: true,
   },
   {
     number: "Step 3",
@@ -50,6 +52,7 @@ const worksheets = [
     href: "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/buyer-offer-strategy-worksheet_b9d78a0a.html",
     cta: "Open Worksheet 3",
     external: true,
+    unavailable: true,
   },
 ];
 
@@ -108,7 +111,7 @@ export default function WorkshopResources() {
             { label: "Workshop Toolkit", href: "/colorado-home-buying-workshop/resources" },
           ],
           image:
-            "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/og3-adjusted_cc925a31.png",
+            "https://myrockhomes.com/media/denver-aerial.jpg",
         }}
       />
 
@@ -276,15 +279,19 @@ export default function WorkshopResources() {
                     </p>
 
                     {/* CTA */}
-                    <a
-                      href={ws.href}
-                      className="inline-flex items-center gap-2 bg-charcoal text-cream text-sm font-semibold px-5 py-3 rounded-lg transition-all duration-200 hover:bg-charcoal/80"
-                      style={{ fontFamily: "'Outfit', sans-serif" }}
-                      {...(ws.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                    >
-                      {ws.cta}
-                      <ArrowRight size={15} />
-                    </a>
+                    {ws.unavailable ? (
+                      <p className="text-sm font-semibold text-charcoal/70">Temporarily unavailable — being restored.</p>
+                    ) : (
+                      <a
+                        href={ws.href}
+                        className="inline-flex items-center gap-2 bg-charcoal text-cream text-sm font-semibold px-5 py-3 rounded-lg transition-all duration-200 hover:bg-charcoal/80"
+                        style={{ fontFamily: "'Outfit', sans-serif" }}
+                        {...(ws.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                      >
+                        {ws.cta}
+                        <ArrowRight size={15} />
+                      </a>
+                    )}
                   </div>
                 </div>
               );

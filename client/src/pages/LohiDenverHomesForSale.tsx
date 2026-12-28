@@ -10,7 +10,7 @@ import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import { buildFAQPageSchema } from "@/lib/seo/schema";
 import { ArrowRight, ArrowLeft, Phone, Mail, Globe, ChevronDown } from "lucide-react";
 
-const LOHI_HERO_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/lohi-denver-hero_b7d4e9f2.jpg";
+const LOHI_HERO_BG = "/media/denver-aerial.jpg";
 
 const faqContent = [
   {
@@ -104,7 +104,7 @@ export default function LohiDenverHomesForSale() {
       </div>
 
       <section className="relative bg-charcoal overflow-hidden" style={{ minHeight: "420px" }}>
-        <img src={LOHI_HERO_BG} alt="LoHi neighborhood in Denver, Colorado" className="absolute inset-0 w-full h-full object-cover object-center" width="1600" height="900" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+        <img src={LOHI_HERO_BG} alt="" className="absolute inset-0 w-full h-full object-cover object-center" width="1600" height="900" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
         <div className="absolute inset-0 bg-charcoal/70" />
         <div className="relative container py-20 sm:py-28">
           <h1 className="text-4xl sm:text-5xl font-bold text-cream mb-6 leading-tight" style={{ fontFamily: "'Outfit', sans-serif" }}>

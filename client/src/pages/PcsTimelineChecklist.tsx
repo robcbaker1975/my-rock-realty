@@ -10,7 +10,7 @@ import { buildFAQPageSchema } from "@/lib/seo/schema";
 import { motion } from "framer-motion";
 import { ArrowRight, ChevronDown, Phone, Mail, CheckSquare } from "lucide-react";
 
-const HERO_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/denver-rowhouses-hero_2f59d4ac.jpg";
+const HERO_BG = "/colorado-mountain-road-hero.webp";
 
 const faqContent = [
   {
@@ -123,7 +123,7 @@ export default function PcsTimelineChecklist() {
           title: "PCS Timeline Checklist for Colorado | My Rock Realty",
           description: "A practical PCS homebuying checklist for military buyers relocating to Colorado. Phase-by-phase planning guidance from early preparation through closing and settlement.",
           canonicalUrl: "https://myrockhomes.com/military-relocation/pcs-timeline-checklist/",
-          image: "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/relocations-bg-KPyJJGfxXDepzsW2dzzYt2.webp",
+          image: "https://myrockhomes.com/colorado-mountain-road-hero.webp",
         }}
         schema={[faqSchema]}
         />

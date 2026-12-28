@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 
 /* Hero Background Image — Approved Denver metro aerial view */
-const DENVER_HERO_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/denver-rowhouses-hero_2f59d4ac.jpg";
+const DENVER_HERO_BG = "/colorado-mountain-road-hero.webp";
 
 /* ─── FAQ Content ─── */
 const faqContent = [
@@ -103,7 +103,7 @@ export default function RelocatingToDenverColorado() {
         {/* Hero Background Image */}
         <img
           src={DENVER_HERO_BG}
-          alt="Row houses along a residential street in Denver"
+          alt=""
           className="absolute inset-0 w-full h-full object-cover object-center"
         
           width="1600"

@@ -15,7 +15,7 @@ import { ArrowRight, ChevronDown } from "lucide-react";
 
 /* Hero Background Image */
 const BOULDER_HERO_BG =
-  "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/denver-rowhouses-hero_2f59d4ac.jpg";
+  "/colorado-mountain-road-hero.webp";
 
 /* ─── FAQ Content — approved_boulder_hub.md §11 ─── */
 const faqContent = [
@@ -116,7 +116,7 @@ export default function BoulderHomesForSale() {
       <section className="relative bg-charcoal overflow-hidden">
         <img
           src={BOULDER_HERO_BG}
-          alt="Residential street in Boulder, Colorado"
+          alt=""
           className="absolute inset-0 w-full h-full object-cover object-center"
           width="1600"
           height="900"

@@ -25,7 +25,7 @@ import {
   BookOpen,
 } from "lucide-react";
 
-const DENVER_HERO_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/denver-rowhouses-hero_2f59d4ac.jpg";
+const DENVER_HERO_BG = "/colorado-mountain-road-hero.webp";
 
 /* ─── FAQ Content ─── */
 const faqContent = [
@@ -105,7 +105,7 @@ export default function VaHomeLoansColorado() {
           title: "VA Home Loans in Colorado: Educational Guide | My Rock Realty",
           description: "Educational overview of VA home loan benefits for eligible veterans and active-duty buyers in Colorado. Covers key concepts, the homebuying process, and common questions. Not financial advice.",
           canonicalUrl: "https://myrockhomes.com/military-relocation/va-home-loans-colorado/",
-          image: "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/relocations-bg-KPyJJGfxXDepzsW2dzzYt2.webp",
+          image: "https://myrockhomes.com/colorado-mountain-road-hero.webp",
         }}
         schema={[faqSchema]}
         />

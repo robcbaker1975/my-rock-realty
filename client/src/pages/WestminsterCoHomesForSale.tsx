@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 
 /* Hero Background Image — Approved asset */
-const HERO_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/denver-rowhouses-hero_2f59d4ac.jpg";
+const HERO_BG = "/colorado-mountain-road-hero.webp";
 
 /* ─── FAQ Content ─── */
 const faqContent = [
@@ -157,7 +157,7 @@ export default function WestminsterCoHomesForSale() {
       <section className="relative bg-charcoal overflow-hidden">
         <img
           src={HERO_BG}
-          alt="Residential neighborhood in Westminster, Colorado"
+          alt=""
           className="absolute inset-0 w-full h-full object-cover object-center"
         
           width="1600"

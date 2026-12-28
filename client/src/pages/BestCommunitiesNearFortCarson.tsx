@@ -10,7 +10,7 @@ import { buildFAQPageSchema } from "@/lib/seo/schema";
 import { motion } from "framer-motion";
 import { ArrowRight, ChevronDown, Phone, Mail, MapPin } from "lucide-react";
 
-const HERO_BG = "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/denver-rowhouses-hero_2f59d4ac.jpg";
+const HERO_BG = "/colorado-mountain-road-hero.webp";
 
 const faqContent = [
   {
@@ -89,7 +89,7 @@ export default function BestCommunitiesNearFortCarson() {
           title: "Best Communities Near Fort Carson | Military Relocation | My Rock Realty",
           description: "Community orientation for military and PCS buyers relocating near Fort Carson in Colorado Springs. Practical guidance on neighborhoods, tradeoffs, and planning considerations — not a ranking list.",
           canonicalUrl: "https://myrockhomes.com/military-relocation/best-communities-near-fort-carson/",
-          image: "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/relocations-bg-KPyJJGfxXDepzsW2dzzYt2.webp",
+          image: "https://myrockhomes.com/colorado-mountain-road-hero.webp",
         }}
         schema={[faqSchema]}
         />

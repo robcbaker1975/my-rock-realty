@@ -15,7 +15,7 @@ import BuyingBuddyWidget from "@/components/BuyingBuddyWidget";
 import Navbar from "@/components/Navbar";
 
 const HERO_BG =
-  "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/denver-rowhouses-hero_2f59d4ac.jpg";
+  "/colorado-mountain-road-hero.webp";
 
 const SEARCH_URL = "/listing-results?filter=mls_id:denver+listing_status:active,coming-soon+city:denver+order:create_dt desc,price";
 const CONSULTATION_URL = "https://myrockhomes.com/contact";
@@ -86,7 +86,7 @@ export default function BuyingAHomeInDenver() {
       <section className="relative bg-charcoal overflow-hidden pt-[72px]">
         <img
           src={HERO_BG}
-          alt="Denver residential street with row houses"
+          alt=""
           className="absolute inset-0 w-full h-full object-cover object-center"
           width="1600"
           height="900"

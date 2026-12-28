@@ -14,7 +14,7 @@ import { motion } from "framer-motion";
 import { ArrowRight, ChevronDown } from "lucide-react";
 
 const HERO_BG =
-  "https://d2xsxph8kpxj0f.cloudfront.net/310519663410368883/7E7tsq995TWJY7BfhkC5hJ/denver-rowhouses-hero_2f59d4ac.jpg";
+  "/colorado-mountain-road-hero.webp";
 
 /* ─── FAQ Content — approved_mapleton-hill_full.txt §11 ─── */
 const faqContent = [
@@ -114,7 +114,7 @@ export default function MapletonHillBoulderRealEstate() {
       <section className="relative bg-charcoal overflow-hidden">
         <img
           src={HERO_BG}
-          alt="Mapleton Hill Boulder real estate"
+          alt=""
           className="absolute inset-0 w-full h-full object-cover opacity-20"
         />
         <div className="absolute inset-0 bg-gradient-to-br from-charcoal via-charcoal/95 to-charcoal/90" />
