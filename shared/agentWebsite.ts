@@ -1,0 +1,56 @@
+import { z } from "zod";
+
+export const SITE_TIERS = ["starter","growth","signature"] as const;
+export const SITE_ADDONS = ["marketGuides","buyerEducation","relocation","sellerStrategy","valuationInquiry","idxSearch","referral"] as const;
+export type SiteTier = typeof SITE_TIERS[number];
+export type SiteAddon = typeof SITE_ADDONS[number];
+const tierFeatures: Record<SiteTier, readonly SiteAddon[]> = {
+  starter: [],
+  growth: ["marketGuides","buyerEducation","relocation"],
+  signature: ["marketGuides","buyerEducation","relocation","sellerStrategy","valuationInquiry","referral"],
+};
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const asset = z.string().regex(/^\/(?:media\/[a-zA-Z0-9_-]+\.(?:webp|jpg|jpeg|png)|colorado-mountain-road-hero\.webp|logo-light\.png)$/);
+const id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/);
+const text = (max: number) => z.string().trim().min(1).max(max);
+
+export const agentWebsiteProfileSchema = z.object({
+  schemaVersion: z.literal("agent-website.v1"),
+  siteId: id,
+  brokerageId: id,
+  slug: id,
+  agentName: text(100),
+  brokerageName: text(120),
+  licenseLabel: text(120),
+  headline: text(140),
+  intro: text(400),
+  biography: text(1000),
+  markets: z.array(text(80)).min(1).max(12),
+  branding: z.object({
+    primary: color, accent: color, surface: color,
+    heroImage: asset, heroAlt: text(180), logo: asset.optional(), portrait: asset.optional(),
+  }).strict(),
+  tier: z.enum(SITE_TIERS),
+  addons: z.array(z.enum(SITE_ADDONS)).max(SITE_ADDONS.length).refine(a=>new Set(a).size===a.length,"Duplicate addon"),
+}).strict();
+
+export type AgentWebsiteProfile = z.infer<typeof agentWebsiteProfileSchema>;
+export function enabledPresentationFeatures(profile: Pick<AgentWebsiteProfile,"tier"|"addons">): ReadonlySet<SiteAddon> {
+  return new Set([...tierFeatures[profile.tier],...profile.addons]);
+}
+// Presentation entitlements are not integration authorization or billing state.
+export const PREVIEW_CAPABILITIES = Object.freeze({
+  leadDelivery: false, idx: false, messaging: false, analytics: false,
+  billing: false, customDomains: false, indexing: false,
+});
+export function colorContrast(a: string,b: string): number {
+  const luminance=(hex:string)=>{
+    const channels=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+    return 0.2126*channels[0]+0.7152*channels[1]+0.0722*channels[2];
+  };
+  const x=luminance(a),y=luminance(b);
+  return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);
+}
+export function accessibleInk(background: string): string {
+  return colorContrast(background,"#000000")>=colorContrast(background,"#FFFFFF")?"#000000":"#FFFFFF";
+}

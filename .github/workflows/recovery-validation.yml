@@ -39,7 +39,7 @@ jobs:
         if: always() && steps.install.outcome == 'success'
         shell: bash
         run: |
-          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm exec vitest run server/contact.delivery.test.ts server/ghl.delivery.test.ts server/websiteInquiry.test.ts server/seoCanonical.test.ts server/contact.test.ts server/auth.logout.test.ts server/auth.retirement.test.ts
+          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm exec vitest run server/contact.delivery.test.ts server/ghl.delivery.test.ts server/websiteInquiry.test.ts server/seoCanonical.test.ts server/agentWebsitePreview.test.ts server/contact.test.ts server/auth.logout.test.ts server/auth.retirement.test.ts
       - name: Type check
         if: always() && steps.install.outcome == 'success'
         shell: bash
@@ -56,9 +56,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          env -i PATH="$PATH" HOME="$HOME" NODE_ENV=production PORT=18641 node dist/index.js > /tmp/myrock-qa-server.log 2>&1 &
+          env -i PATH="$PATH" HOME="$HOME" NODE_ENV=production PORT=18641 AGENT_WEBSITE_PREVIEW=1 node dist/index.js > /tmp/myrock-qa-server.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          env -i PATH="$PATH" HOME="$HOME" NODE_ENV=production PORT=18642 node dist/index.js > /tmp/myrock-qa-disabled.log 2>&1 &
+          disabled_pid=$!
+          trap 'kill "$pid" "$disabled_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
             if curl --fail --silent --max-time 3 -H 'X-Forwarded-Proto: https' http://127.0.0.1:18641/ -o /tmp/myrock-home.html; then break; fi
             sleep 1
@@ -265,6 +267,24 @@ jobs:
           assert '_diag' not in json.dumps(payload)
           print('PASS isolated synthetic intake fails closed without delivery credentials')
           print('No live lead submissions, live provider requests or credentials.')
+          for slug in ('myrock-agent','alternate-brand'):
+              path='/__agent-preview/'+slug
+              status, kind, body=request(path)
+              assert status==200 and 'text/html' in kind and b'noindex,nofollow,noarchive' in body and b'id="preview-inquiry"' in body
+              assert b'leadconnector' not in body.lower() and b'googletagmanager' not in body.lower() and b'mbb2.com' not in body.lower()
+              status,kind,body=request(path,'POST')
+              assert status==405
+          status,kind,body=request('/__agent-preview/unregistered')
+          assert status==404
+          conn=http.client.HTTPConnection('127.0.0.1',18642,timeout=10)
+          try:
+              conn.request('GET','/__agent-preview/myrock-agent',headers={'X-Forwarded-Proto':'https'})
+              res=conn.getresponse()
+              assert res.status==404 and res.getheader('X-Robots-Tag')=='noindex, nofollow, noarchive'
+              res.read()
+          finally:
+              conn.close()
+          print('PASS synthetic preview allowlist, default-disabled gate, no provider scripts and POST rejection')
           assert not response_issues, 'Sitemap HTTP response issues require review'
           assert not issues, 'Sitemap canonical metadata issues require review'
           assert not media_issues, 'Migrated media still references retired hosting'

@@ -7,6 +7,7 @@ import { registerOAuthRoutes } from "./oauth";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
+import { getPreviewProfile, renderAgentWebsitePreview, PREVIEW_CSP } from "../agentWebsitePreview";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -80,6 +81,28 @@ async function startServer() {
     next();
   });
   // ── End security headers ─────────────────────────────────────────────────────
+
+  // Reserved, local-only synthetic website previews. Do not load the brokerage
+  // SPA shell (which contains real provider scripts) for this namespace.
+  app.all(/^\/__agent-preview(?:\/.*)?$/, (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
+    res.setHeader("Content-Security-Policy", PREVIEW_CSP);
+    const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress || "");
+    if (process.env.AGENT_WEBSITE_PREVIEW !== "1" || !local) {
+      res.status(404).type("text").send("Not found");
+      return;
+    }
+    const slug = req.path.match(/^\/__agent-preview\/([a-z0-9-]+)\/?$/)?.[1];
+    const profile = slug ? getPreviewProfile(slug) : undefined;
+    if (!profile) { res.status(404).type("text").send("Not found"); return; }
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.setHeader("Allow", "GET, HEAD");
+      res.status(405).type("text").send("Preview cannot accept submissions");
+      return;
+    }
+    res.status(200).type("html").send(renderAgentWebsitePreview(profile));
+  });
 
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));

@@ -116,6 +116,29 @@ try {
     assert.equal(meta.description,1);assert.equal(meta.robots,1);assert.ok(meta.form);
     console.log("PASS hydrated geographic canonical and buyer form",path);
   }
+  for (const [slug,tier,feature,excluded,width,height] of [
+    ["myrock-agent","growth","idxSearch","referral",390,844],
+    ["alternate-brand","starter","referral","idxSearch",1440,900]
+  ]) {
+    await size(width,height,width<800);
+    const path="/__agent-preview/"+slug;
+    await send("Page.navigate",{url:base+path});
+    await waitFor("location.pathname==="+JSON.stringify(path)+" && !!document.querySelector('#preview-inquiry') && document.readyState==='complete'","isolated branded preview");
+    const details=await ev("(()=>({tier:document.querySelector('main').dataset.templateTier,view:innerWidth,scroll:document.documentElement.scrollWidth,noindex:document.querySelector('meta[name=robots]').content,img:document.querySelector('.hero img').naturalWidth,formWidth:document.querySelector('form').getBoundingClientRect().width}))()");
+    assert.equal(details.tier,tier);assert.ok(details.scroll<=details.view+1&&details.formWidth<=details.view&&details.img>0,JSON.stringify(details));
+    assert.ok(details.noindex.includes("noindex"));
+    assert.ok(await ev("!!document.querySelector('[data-feature="+feature+"]') && !document.querySelector('[data-feature="+excluded+"]')"));
+    assert.equal(await ev("document.querySelectorAll('script[src],iframe').length"),0);
+    const before=intakeRequests;
+    await click('.hero [data-intent="Selling"]');
+    await waitFor("document.querySelector('select[name=intent]').value==='Selling'","intent selects");
+    await fill('#preview-inquiry input[name=name]',"Synthetic Preview");
+    await fill('#preview-inquiry input[name=email]',"qa@example.invalid");
+    await ev("document.querySelector('#preview-inquiry').requestSubmit()");
+    await waitFor("document.querySelector('#preview-result').textContent.includes('Nothing was sent or saved')","offline form result");
+    assert.equal(intakeRequests,before);
+    console.log("PASS agent template",slug,tier,width,"responsive branding, feature isolation, offline inquiry");
+  }
   console.log("PASS local-only browser acceptance; blocked external requests:",blocked);
 } finally {
   ws?.close();proc.kill();await sleep(300);await rm(profile,{recursive:true,force:true}).catch(()=>{});
