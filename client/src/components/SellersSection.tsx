@@ -2,10 +2,6 @@ import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 
 export default function SellersSection() {
-  const scrollTo = (id: string) => {
-    const el = document.querySelector(id);
-    if (el) el.scrollIntoView({ behavior: "smooth" });
-  };
 
   return (
     <section id="sellers" className="relative bg-[#292524] py-20 sm:py-28 md:py-32">
@@ -49,14 +45,14 @@ export default function SellersSection() {
             </p>
           </div>
 
-          <button
-            onClick={() => scrollTo("#contact")}
+          <a
+            href="/selling-a-home-in-colorado/"
             className="group inline-flex items-center gap-2.5 px-0 py-1 text-gold font-semibold text-base border-b border-gold/40 transition-colors hover:border-gold"
             style={{ fontFamily: "'Outfit', sans-serif" }}
           >
             Help Me Sell Strategically
             <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
-          </button>
+          </a>
         </motion.div>
       </div>
     </section>

@@ -1,4 +1,5 @@
 import type { ContactFormData } from "../contact";
+import { classifyWebsiteInquiry, WEBSITE_INQUIRY_VERSION } from "../../shared/websiteInquiry";
 
 function safeLocation(value?: string): string | undefined {
   if (!value) return undefined;
@@ -16,6 +17,9 @@ function reportedConsent(value: boolean | undefined, phone?: string) {
 export function formatLeadEvidence(data: ContactFormData): string {
   const lines = [
     "WEBSITE INQUIRY — REVIEW BEFORE AUTOMATED OUTREACH",
+    `Intake schema: ${WEBSITE_INQUIRY_VERSION}`,
+    `Inquiry category (reported): ${classifyWebsiteInquiry(data.form_type, data.type)}`,
+    "Release: manual review only; no CRM stage or campaign authorization.",
     `Form Type: ${data.form_type || data.type || "General Inquiry"}`,
     `Name: ${data.name}`, `Email: ${data.email}`, `Phone: ${data.phone || "Not supplied"}`,
     `Transactional SMS: ${reportedConsent(data.smsTransactionalConsent, data.phone)}`,

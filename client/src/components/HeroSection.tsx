@@ -4,11 +4,6 @@ import { ArrowRight } from "lucide-react";
 const HERO_BG = "/media/denver-aerial.jpg";
 
 export default function HeroSection() {
-  const navigate = (path: string) => { window.location.href = path; };
-  const scrollTo = (id: string) => {
-    const el = document.querySelector(id);
-    if (el) el.scrollIntoView({ behavior: "smooth" });
-  };
 
   return (
     <section
@@ -91,22 +86,22 @@ export default function HeroSection() {
           transition={{ duration: 0.6, delay: 0.3 }}
           className="flex flex-col sm:flex-row gap-4"
         >
-          <button
-            onClick={() => scrollTo("#contact")}
+          <a
+            href="/selling-a-home-in-colorado/#contact-rob"
             className="group inline-flex items-center justify-center gap-3 px-8 py-4 sm:px-10 bg-gold text-charcoal font-bold rounded transition-all hover:bg-gold-light hover:shadow-xl hover:shadow-gold/25 active:scale-[0.98] text-base sm:text-lg"
             style={{ fontFamily: "'Outfit', sans-serif" }}
           >
-            Talk With Rob
+            Get My Home Selling Strategy
             <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
-          </button>
-          <button
-            onClick={() => navigate("/listing-results")}
+          </a>
+          <a
+            href="/listing-results"
             className="group inline-flex items-center justify-center gap-3 px-8 py-4 sm:px-10 border border-gold/50 text-gold font-semibold rounded transition-all hover:border-gold hover:bg-gold/8 active:scale-[0.98] text-base sm:text-lg"
             style={{ fontFamily: "'Outfit', sans-serif" }}
           >
             Start Your Search
             <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
-          </button>
+          </a>
         </motion.div>
       </div>
 

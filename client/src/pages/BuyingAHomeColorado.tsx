@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import SeoHead from "@/components/seo/SeoHead";
 import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import Navbar from "@/components/Navbar";
+import ClientInquiryForm from "@/components/ClientInquiryForm";
 
 const CHARCOAL = "#292524";
 const DEEP_CHARCOAL = "#1a1714";
@@ -376,8 +377,6 @@ export default function BuyingAHomeColorado() {
       </section>
 
       {/* ── CONTACT CTA ─────────────────────────────────────────────── */}
-      {/* LeadForm removed: SSR-unsafe (trpc hook triggers getServerSnapshot failure). */}
-      {/* Replaced with prerender-safe static CTA block. LeadForm can be re-added client-side in a later pass. */}
       <section id="contact-rob" style={{ background: DEEP_CHARCOAL }} className="py-20 sm:py-28">
         <div className="max-w-3xl mx-auto px-8">
           <p className="text-xs font-semibold tracking-widest uppercase mb-4" style={{ color: GOLD }}>
@@ -394,7 +393,7 @@ export default function BuyingAHomeColorado() {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 flex-wrap">
             <a
-              href="https://myrockhomes.com/contact"
+              href="/colorado-home-buying-workshop/resources/needs-wants-dreams"
               className="inline-block px-7 py-4 font-semibold text-base rounded-sm transition-opacity hover:opacity-90"
               style={{ background: GOLD, color: DEEP_CHARCOAL, fontFamily: "Outfit, sans-serif" }}
             >
@@ -415,6 +414,7 @@ export default function BuyingAHomeColorado() {
               Search Homes
             </a>
           </div>
+          <ClientInquiryForm variant="buyer" source="Colorado Buyer Guide" title="Request a buyer strategy consultation" />
         </div>
       </section>
     </>

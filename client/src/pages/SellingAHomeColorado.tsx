@@ -8,6 +8,7 @@
 import { useEffect } from "react";
 import SeoHead from "@/components/seo/SeoHead";
 import Navbar from "@/components/Navbar";
+import ClientInquiryForm from "@/components/ClientInquiryForm";
 
 const CHARCOAL = "#292524";
 const DEEP_CHARCOAL = "#1a1714";
@@ -110,18 +111,18 @@ export default function SellingAHomeColorado() {
           </p>
           <div className="flex flex-col sm:flex-row gap-4">
             <a
-              href="https://myrockhomes.com/contact"
+              href="#contact-rob"
               className="inline-block px-7 py-4 font-semibold text-base rounded-sm transition-opacity hover:opacity-90"
               style={{ background: GOLD, color: DEEP_CHARCOAL, fontFamily: "Outfit, sans-serif" }}
             >
               Request a Pricing and Positioning Review
             </a>
             <a
-              href="https://myrockhomes.com/contact"
+              href="tel:7203636544"
               className="inline-block px-7 py-4 font-semibold text-base rounded-sm border transition-opacity hover:opacity-90"
               style={{ borderColor: GOLD, color: GOLD, fontFamily: "Outfit, sans-serif" }}
             >
-              Book a Time With Rob
+              Call Rob
             </a>
           </div>
           <div className="mt-6">
@@ -371,18 +372,18 @@ export default function SellingAHomeColorado() {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 flex-wrap">
             <a
-              href="https://myrockhomes.com/contact"
+              href="#contact-rob"
               className="inline-block px-7 py-4 font-semibold text-base rounded-sm transition-opacity hover:opacity-90"
               style={{ background: CHARCOAL, color: "#fff", fontFamily: "Outfit, sans-serif" }}
             >
               Request a Pricing and Positioning Review
             </a>
             <a
-              href="https://myrockhomes.com/contact"
+              href="tel:7203636544"
               className="inline-block px-7 py-4 font-semibold text-base rounded-sm border transition-opacity hover:opacity-90"
               style={{ borderColor: CHARCOAL, color: CHARCOAL, fontFamily: "Outfit, sans-serif" }}
             >
-              Book a Time With Rob
+              Call Rob
             </a>
             <a
               href="/flexible-listing-plans"
@@ -426,8 +427,7 @@ export default function SellingAHomeColorado() {
       </section>
 
       {/* ── CONTACT CTA ─────────────────────────────────────────────── */}
-      {/* LeadForm not added: SSR-unsafe. Static CTA block used instead. */}
-      <section style={{ background: DEEP_CHARCOAL }} className="py-20 sm:py-28">
+      <section id="contact-rob" style={{ background: DEEP_CHARCOAL }} className="py-20 sm:py-28">
         <div className="max-w-3xl mx-auto px-8">
           <p className="text-xs font-semibold tracking-widest uppercase mb-4" style={{ color: GOLD }}>
             Get in Touch
@@ -443,18 +443,18 @@ export default function SellingAHomeColorado() {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 flex-wrap">
             <a
-              href="https://myrockhomes.com/contact"
+              href="#contact-rob"
               className="inline-block px-7 py-4 font-semibold text-base rounded-sm transition-opacity hover:opacity-90"
               style={{ background: GOLD, color: DEEP_CHARCOAL, fontFamily: "Outfit, sans-serif" }}
             >
               Request a Pricing and Positioning Review
             </a>
             <a
-              href="https://myrockhomes.com/contact"
+              href="tel:7203636544"
               className="inline-block px-7 py-4 font-semibold text-base rounded-sm border transition-opacity hover:opacity-90"
               style={{ borderColor: GOLD, color: GOLD, fontFamily: "Outfit, sans-serif" }}
             >
-              Book a Time With Rob
+              Call Rob
             </a>
             <a
               href="/flexible-listing-plans"
@@ -464,6 +464,7 @@ export default function SellingAHomeColorado() {
               See Flexible Listing Plans
             </a>
           </div>
+          <ClientInquiryForm variant="seller" source="Colorado Seller Guide" title="Request your pricing and positioning review" />
         </div>
       </section>
     </>

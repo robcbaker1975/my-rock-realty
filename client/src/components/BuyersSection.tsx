@@ -2,7 +2,6 @@ import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 
 export default function BuyersSection() {
-  const navigate = (path: string) => { window.location.href = path; };
 
   return (
     <section id="buyers" className="relative bg-[#F5F0EB] py-20 sm:py-28 md:py-32">
@@ -46,14 +45,14 @@ export default function BuyersSection() {
             </p>
           </div>
 
-          <button
-            onClick={() => navigate("/buying-a-home-in-denver")}
+          <a
+            href="/buying-a-home-colorado/"
             className="group inline-flex items-center gap-2.5 px-0 py-1 text-[#292524] font-semibold text-base border-b-2 border-gold transition-colors hover:text-gold-dark"
             style={{ fontFamily: "'Outfit', sans-serif" }}
           >
             Help Me Buy Smarter
             <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
-          </button>
+          </a>
         </motion.div>
       </div>
     </section>

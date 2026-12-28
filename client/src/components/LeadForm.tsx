@@ -2,8 +2,8 @@
  * LeadForm.tsx
  * Reusable on-site lead capture form for myrockhomes.com.
  *
- * Supports 7 form variants via the `variant` prop:
- *   buyer | seller | pcs | workshop | referral | coaching | agent
+ * Supports 8 form variants via the `variant` prop:
+ *   buyer | seller | pcs | rental | workshop | referral | coaching | agent
  *
  * All variants share:
  * - One shared submission path (trpc.contact.submit)
@@ -77,6 +77,7 @@ export default function LeadForm({
   // Seller
   const [propertyAddress, setPropertyAddress] = useState("");
   const [sellingTimeline, setSellingTimeline] = useState("");
+  const [listingStatus, setListingStatus] = useState("");
   // PCS
   const [branch, setBranch] = useState("");
   const [baseDutyStation, setBaseDutyStation] = useState("");
@@ -119,6 +120,7 @@ export default function LeadForm({
     if (propertyType) interests.push(`Property Type: ${propertyType}`);
     if (propertyAddress) interests.push(`Property Address/Area: ${propertyAddress}`);
     if (sellingTimeline) interests.push(`Selling Timeline: ${sellingTimeline}`);
+    if (variant === "seller") interests.push(`Listing status (self-reported; verification required): ${listingStatus || "Not provided"}`);
     if (branch) interests.push(`Branch: ${branch}`);
     if (baseDutyStation) interests.push(`Base/Duty Station: ${baseDutyStation}`);
     if (pcsTimeline) interests.push(`PCS Timeline: ${pcsTimeline}`);
@@ -262,6 +264,22 @@ export default function LeadForm({
               <SelectItem value="Just exploring">Just exploring</SelectItem>
             </SelectContent>
           </Select>
+        </div>
+      )}
+
+      {variant === "seller" && (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="lf-listing-status">Is your home currently listed?</Label>
+          <Select value={listingStatus} onValueChange={setListingStatus}>
+            <SelectTrigger id="lf-listing-status"><SelectValue placeholder="Optional — select status" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Currently listed or represented">Currently listed or represented</SelectItem>
+              <SelectItem value="Expired or withdrawn">Expired or withdrawn</SelectItem>
+              <SelectItem value="Not currently listed">Not currently listed</SelectItem>
+              <SelectItem value="Not sure">Not sure</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className={dark ? "text-xs text-white/70" : "text-xs text-stone-600"}>If you have a current agreement, please tell us so we can respect it.</p>
         </div>
       )}
 

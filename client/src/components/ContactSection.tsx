@@ -9,7 +9,7 @@ import { collectLeadMetadata } from "@/lib/leadMetadata";
 const TYPE_TO_FORM_TYPE: Record<string, string> = {
   buying: "Buyer Intake",
   selling: "Seller Intake",
-  relocating: "PCS Relocation",
+  relocating: "General Relocation Inquiry",
   referral: "Referral Intake",
   workshop: "Workshop Intake",
   land: "General Inquiry",

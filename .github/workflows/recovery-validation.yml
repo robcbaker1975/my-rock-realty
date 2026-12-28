@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/recovery-validation.yml'
       - 'server/**'
+      - 'shared/**'
       - 'scripts/**'
       - 'client/src/**'
       - 'client/index.html'
@@ -38,7 +39,7 @@ jobs:
         if: always() && steps.install.outcome == 'success'
         shell: bash
         run: |
-          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm exec vitest run server/contact.delivery.test.ts server/ghl.delivery.test.ts server/contact.test.ts server/auth.logout.test.ts server/auth.retirement.test.ts
+          env -i PATH="$PATH" HOME="$HOME" CI=1 pnpm exec vitest run server/contact.delivery.test.ts server/ghl.delivery.test.ts server/websiteInquiry.test.ts server/contact.test.ts server/auth.logout.test.ts server/auth.retirement.test.ts
       - name: Type check
         if: always() && steps.install.outcome == 'success'
         shell: bash
@@ -222,6 +223,22 @@ jobs:
               assert b'/media/favicon.png' in body and b'favicon_e95ac291.png' not in body
               assert path not in {urlsplit(u).path.rstrip('/') for u in urls}
           print('PASS 2 standalone IDX route/widget foundations; vendor execution not tested')
+          for path, variant in [('/buying-a-home-colorado/', 'buyer'), ('/selling-a-home-in-colorado/', 'seller')]:
+              status, kind, body = request(path)
+              assert status == 200 and ('data-inquiry-form="' + variant + '"').encode() in body, path
+              assert b'id="contact-rob"' in body and b'href="/#contact"' in body, path
+              assert b'href="https://myrockhomes.com/contact"' not in body, path
+          status, kind, home_body = request('/')
+          assert status == 200 and b'href="/buying-a-home-colorado/"' in home_body and b'href="/selling-a-home-in-colorado/"' in home_body
+          conn = http.client.HTTPConnection('127.0.0.1', 18641, timeout=10)
+          try:
+              conn.request('GET', '/contact?utm_source=synthetic', headers={'X-Forwarded-Proto':'https','Host':'myrockhomes.com'})
+              res = conn.getresponse()
+              assert res.status == 301 and res.getheader('Location') == '/?utm_source=synthetic#contact'
+              res.read()
+          finally:
+              conn.close()
+          print('PASS buyer/seller guide inquiry foundations, crawlable homepage paths and legacy contact redirect')
           status, payload = trpc_request('/api/trpc/contact.submit', 'POST', json.dumps({'json':{'name':'Synthetic QA','email':'qa@example.invalid','interests':[]}}))
           assert status == 503 and payload['error']['json']['data']['code'] == 'SERVICE_UNAVAILABLE', (status, payload)
           assert '_diag' not in json.dumps(payload)

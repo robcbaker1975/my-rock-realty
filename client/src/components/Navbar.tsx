@@ -6,13 +6,13 @@ import { Menu, X, ChevronDown, MapPin } from "lucide-react";
 const LOGO_URL = "/logo-light.png";
 
 const navLinks = [
-  { label: "Home", href: "#hero" },
-  { label: "Buyers", href: "#buyers" },
-  { label: "Sellers", href: "#sellers" },
-  { label: "Relocations", href: "#relocations" },
+  { label: "Home", href: "/" },
+  { label: "Buyers", href: "/buying-a-home-colorado/" },
+  { label: "Sellers", href: "/selling-a-home-in-colorado/" },
+  { label: "Relocations", href: "/#relocations" },
   { label: "Workshop", href: "/colorado-home-buying-workshop" },
-  { label: "About", href: "#about" },
-  { label: "Contact", href: "#contact" },
+  { label: "About", href: "/#about" },
+  { label: "Contact", href: "/#contact" },
 ];
 
 const marketLinks = [
@@ -291,12 +291,12 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.4 }}
-              href="#contact"
-              onClick={(e) => handleNavClick(e, "#contact")}
+              href="/#contact"
+              onClick={(e) => handleNavClick(e, "/#contact")}
               className="mt-4 mx-2 px-6 py-4 bg-gold text-charcoal text-center text-base font-semibold rounded-lg transition-all hover:bg-gold-light active:scale-[0.98]"
               style={{ fontFamily: "'Outfit', sans-serif" }}
             >
-              Schedule a Consultation
+              Request a Consultation
             </motion.a>
           </div>
         </motion.div>
@@ -319,8 +319,8 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
         <div className={`transition-all duration-300 ${scrolled ? "block" : "hidden"}`}>
           <div className="container flex items-center justify-between h-[68px] md:h-[72px]">
             <a
-              href="#hero"
-              onClick={(e) => handleNavClick(e, "#hero")}
+              href="/"
+              onClick={(e) => handleNavClick(e, "/")}
               className="flex items-center shrink-0"
             >
               <img
@@ -364,12 +364,12 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
                 Coaching
               </a>
               <a
-                href="#contact"
-                onClick={(e) => handleNavClick(e, "#contact")}
+                href="/#contact"
+                onClick={(e) => handleNavClick(e, "/#contact")}
                 className="ml-3 px-5 py-2.5 bg-gold text-charcoal text-sm font-semibold rounded transition-all hover:bg-gold-light hover:shadow-lg"
                 style={{ fontFamily: "'Outfit', sans-serif" }}
               >
-                Schedule a Consultation
+                Request a Consultation
               </a>
             </div>
 
@@ -389,8 +389,8 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
           {/* Row 1: Centered logo (large & prominent) */}
           <div className="container flex items-center justify-center pt-5 pb-3 sm:pt-6 sm:pb-3 relative">
             <a
-              href="#hero"
-              onClick={(e) => handleNavClick(e, "#hero")}
+              href="/"
+              onClick={(e) => handleNavClick(e, "/")}
               className="flex items-center"
             >
               <img
@@ -444,12 +444,12 @@ export default function Navbar({ compact = false }: { compact?: boolean }) {
               Coaching
             </a>
             <a
-              href="#contact"
-              onClick={(e) => handleNavClick(e, "#contact")}
+              href="/#contact"
+              onClick={(e) => handleNavClick(e, "/#contact")}
               className="ml-3 px-5 py-2 bg-gold text-charcoal text-sm font-semibold rounded transition-all hover:bg-gold-light hover:shadow-lg"
               style={{ fontFamily: "'Outfit', sans-serif" }}
             >
-              Schedule a Consultation
+              Request a Consultation
             </a>
           </div>
         </div>

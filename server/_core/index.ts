@@ -148,6 +148,14 @@ async function startServer() {
     });
   }
 
+  // Historic links pointed to a nonexistent contact page. Preserve attribution
+  // while redirecting to the existing homepage contact form.
+  app.get(["/contact", "/contact/"], (req, res) => {
+    const queryStart = req.originalUrl.indexOf("?");
+    const query = queryStart < 0 ? "" : req.originalUrl.slice(queryStart);
+    res.redirect(301, "/" + query + "#contact");
+  });
+
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);
   // The unused template chat is retired pending an authenticated replacement.
