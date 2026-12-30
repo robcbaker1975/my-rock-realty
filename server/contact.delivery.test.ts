@@ -22,7 +22,7 @@ describe("independent contact delivery acknowledgement", () => {
     vi.stubEnv("STAGING_DIAG", "false");
     vi.mocked(notifyOwner).mockResolvedValue(false);
     vi.mocked(sendToGHL).mockResolvedValue({ status: "skipped", reason: "not configured" });
-    sendMail.mockResolvedValue({ accepted: [] });
+    sendMail.mockResolvedValue({ accepted: [], rejected: [] });
   });
 
   afterEach(() => {
@@ -57,7 +57,7 @@ describe("independent contact delivery acknowledgement", () => {
     vi.stubEnv("SMTP_USER", "qa@example.invalid");
     vi.stubEnv("SMTP_PASS", "synthetic-only");
     vi.mocked(sendToGHL).mockRejectedValue(new Error("mock timeout"));
-    sendMail.mockResolvedValue({ accepted: ["broker@example.invalid"] });
+    sendMail.mockResolvedValue({ accepted: ["broker@example.invalid"], rejected: [] });
     expect(await sendContactEmail(data)).toEqual({ success: true, reconciliationRequired:true });
   });
 
@@ -65,7 +65,7 @@ describe("independent contact delivery acknowledgement", () => {
     vi.stubEnv("SMTP_USER", "qa@example.invalid");
     vi.stubEnv("SMTP_PASS", "synthetic-only");
     vi.mocked(sendToGHL).mockResolvedValue({ status: "success", contactId: "" });
-    sendMail.mockResolvedValue({ accepted: [] });
+    sendMail.mockResolvedValue({ accepted: [], rejected: [] });
     expect(await sendContactEmail(data)).toEqual({ success: false });
   });
 
@@ -79,7 +79,7 @@ describe("independent contact delivery acknowledgement", () => {
     vi.stubEnv("SMTP_PASS", "synthetic-only");
     vi.stubEnv("STAGING_DIAG", "true");
     vi.mocked(sendToGHL).mockResolvedValue({ status: "partial", contactId: "qa-contact", reason: "synthetic failure" });
-    sendMail.mockResolvedValue({ accepted: ["broker@example.invalid"] });
+    sendMail.mockResolvedValue({ accepted: ["broker@example.invalid"], rejected: [] });
     expect(await sendContactEmail({...data, name: "Synthetic\r\nTester", message:"<img src=x>", smsMarketingConsent:false})).toEqual({success:true,reconciliationRequired:true});
     const email = sendMail.mock.calls[0][0];
     expect(email.html).toContain("&lt;img src=x&gt;");
@@ -91,7 +91,7 @@ describe("independent contact delivery acknowledgement", () => {
   it("accepts broker email for an existing-contact hold without treating CRM as accepted",async()=>{
     vi.stubEnv("SMTP_USER","qa@example.invalid");vi.stubEnv("SMTP_PASS","synthetic-only");
     vi.mocked(sendToGHL).mockResolvedValue({status:"review",reason:"Existing or ambiguous contact requires manual identity review"});
-    sendMail.mockResolvedValue({accepted:["broker@example.invalid"]});
+    sendMail.mockResolvedValue({accepted:["broker@example.invalid"],rejected:[]});
     expect(await sendContactEmail(data)).toEqual({success:true,reconciliationRequired:true});
     expect(sendMail.mock.calls[0][0].text).toContain("Existing or ambiguous contact requires manual identity review");
   });
@@ -101,5 +101,64 @@ describe("independent contact delivery acknowledgement", () => {
     vi.stubEnv("CONTACT_EMAILS", "");
     expect(await sendContactEmail(data)).toEqual({success:false});
     expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "broker@example.invalid, other@example.invalid",
+    "Broker <broker@example.invalid>",
+    "group:broker@example.invalid;",
+    "broker@example.invalid (comment)",
+    "broker@example.invalid\r\nBcc: other@example.invalid",
+    "broker..qa@example.invalid",
+    "broker@example-.invalid",
+    "broker@localhost"
+  ])("holds a non-single direct recipient without sending (%s)", async recipient => {
+    vi.stubEnv("SMTP_USER", "qa@example.invalid");
+    vi.stubEnv("SMTP_PASS", "synthetic-only");
+    vi.stubEnv("CONTACT_EMAILS", recipient);
+    expect(await sendContactEmail(data)).toEqual({success:false});
+    expect(nodemailer.createTransport).not.toHaveBeenCalled();
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+  it("holds an invalid sender without contacting SMTP", async () => {
+    vi.stubEnv("SMTP_USER", "Sender <qa@example.invalid>");
+    vi.stubEnv("SMTP_PASS", "synthetic-only");
+    expect(await sendContactEmail(data)).toEqual({success:false});
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+  it.each([
+    {accepted:["other@example.invalid"],rejected:[]},
+    {accepted:["broker@example.invalid","other@example.invalid"],rejected:[]},
+    {accepted:["broker@example.invalid"],rejected:["other@example.invalid"]},
+    {accepted:["broker@example.invalid"]},
+    {accepted:["broker@example.invalid"],rejected:null},
+    {accepted:[{address:"broker@example.invalid"}],rejected:[]},
+    {accepted:["Broker@example.invalid"],rejected:[]},
+    {accepted:["broker@example.invalid\r\n"],rejected:[]},
+  ])("does not acknowledge unexpected, partial or uncertain SMTP acceptance", async result => {
+    vi.stubEnv("SMTP_USER", "qa@example.invalid");
+    vi.stubEnv("SMTP_PASS", "synthetic-only");
+    sendMail.mockResolvedValue(result);
+    expect(await sendContactEmail(data)).toEqual({success:false});
+    expect(sendMail).toHaveBeenCalledTimes(1);
+  });
+  it("sends only to the configured direct mailbox with an explicit envelope", async () => {
+    vi.stubEnv("SMTP_USER", "qa@example.invalid");
+    vi.stubEnv("SMTP_PASS", "synthetic-only");
+    vi.stubEnv("CONTACT_EMAILS", " broker@EXAMPLE.invalid ");
+    sendMail.mockResolvedValue({accepted:["broker@EXAMPLE.invalid"],rejected:[]});
+    expect(await sendContactEmail(data)).toEqual({success:true});
+    const options=sendMail.mock.calls[0][0];
+    expect(options.to).toEqual({name:"",address:"broker@example.invalid"});
+    expect(options.envelope).toEqual({from:"qa@example.invalid",to:["broker@example.invalid"]});
+    expect(options.cc).toBeUndefined();
+    expect(options.bcc).toBeUndefined();
+  });
+  it("preserves independent CRM success but flags unconfirmed SMTP for reconciliation", async () => {
+    vi.stubEnv("SMTP_USER", "qa@example.invalid");
+    vi.stubEnv("SMTP_PASS", "synthetic-only");
+    vi.mocked(sendToGHL).mockResolvedValue({status:"success",contactId:"synthetic-contact"});
+    sendMail.mockResolvedValue({accepted:["other@example.invalid"],rejected:[]});
+    expect(await sendContactEmail(data)).toEqual({success:true,reconciliationRequired:true});
   });
 });
