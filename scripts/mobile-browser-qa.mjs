@@ -201,6 +201,32 @@ try {
     assert.ok(await ev("!!document.querySelector('nav a[href=\"/buying-a-home-colorado/#contact-rob\"]')"));
     console.log("PASS mobile foundation shell and safe navigation",path);
   }
+  // The real isolated server must supply actual local fixture images without
+  // forwarding headers; no external redirect or SPA fallback is acceptable.
+  for (const image of ["/media/denver-aerial.jpg","/logo-light.png","/colorado-mountain-road-hero.webp"]) {
+    for (const method of ["GET","HEAD"]) {
+      const response=await fetch(base+image,{method,redirect:"manual"});
+      assert.equal(response.status,200,image+" "+method);
+      assert.match(response.headers.get("content-type")||"",/^image\//,image);
+      if(method==="GET") assert.ok((await response.arrayBuffer()).byteLength>0,image);
+    }
+    // The loopback-only exception must not accept proxy headers, arbitrary
+    // query strings or POST. Public canonical behavior remains unchanged.
+    for (const options of [
+      {url:image,method:"GET",headers:{"X-Forwarded-Host":"myrockhomes.com"}},
+      {url:image+"?qa=1",method:"GET",headers:{}},
+      {url:image,method:"POST",headers:{}}
+    ]) {
+      const response=await fetch(base+options.url,{method:options.method,headers:options.headers,redirect:"manual"});
+      assert.equal(response.status,301, "no local image exception: "+options.url+" "+options.method);
+      assert.match(response.headers.get("location")||"",/^https:\/\/myrockhomes\.com\//);
+      await response.body?.cancel();
+    }
+  }
+  const ordinary=await fetch(base+"/",{redirect:"manual"});
+  assert.equal(ordinary.status,301,"ordinary HTTP page remains canonical");
+  await ordinary.body?.cancel();
+  console.log("PASS direct local preview image delivery and redirect negatives");
   // Both isolated preview namespaces deliberately deny all proxy headers.
   await send("Network.setExtraHTTPHeaders",{headers:{}});
   for (const [slug,tier,feature,excluded,width,height] of [

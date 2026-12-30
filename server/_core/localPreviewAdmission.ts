@@ -8,9 +8,7 @@ type LocalPreviewRequest = {
   headers: Readonly<Record<string, unknown>>;
 };
 
-export function allowLocalPreview(
-  flag: unknown, kind: "agent" | "portal", request: LocalPreviewRequest
-): boolean {
+function admitDirectLocalRequest(flag: unknown, request: LocalPreviewRequest): boolean {
   if (flag !== "1" || !["127.0.0.1","::1","::ffff:127.0.0.1"].includes(request.remoteAddress ?? "")) return false;
   const host=request.host ?? "";
   const match=/^(?:127\.0\.0\.1|localhost)(?::([0-9]{1,5}))?$/.exec(host);
@@ -21,6 +19,30 @@ export function allowLocalPreview(
   const names=[...Object.keys(request.headers).map(x=>x.toLowerCase()),...rawHeaderNames];
   if(names.some(k=>k==="forwarded"||k.startsWith("x-forwarded-")||k==="x-real-ip"||k==="cf-connecting-ip"))return false;
   if(request.headers["sec-fetch-site"]==="cross-site")return false;
+  return true;
+}
+
+export function allowLocalPreview(
+  flag: unknown, kind: "agent" | "portal", request: LocalPreviewRequest
+): boolean {
+  if (!admitDirectLocalRequest(flag, request)) return false;
   return kind==="portal" ? /^\/__portal-preview\/?$/.test(request.originalUrl)
     : kind==="agent" && /^\/__agent-preview\/[a-z0-9-]+\/?$/.test(request.originalUrl);
+}
+
+
+// These are existing public image assets, not a preview route or private data.
+// Only direct, explicitly enabled local agent preview GET/HEAD requests can
+// skip the canonical HTTPS redirect for these exact fixture image paths.
+const localAgentFixtureImages = new Set([
+  "/media/denver-aerial.jpg",
+  "/logo-light.png",
+  "/colorado-mountain-road-hero.webp",
+]);
+export function allowLocalPreviewImage(
+  flag: unknown, method: string, request: LocalPreviewRequest
+): boolean {
+  return (method === "GET" || method === "HEAD")
+    && localAgentFixtureImages.has(request.originalUrl)
+    && admitDirectLocalRequest(flag, request);
 }

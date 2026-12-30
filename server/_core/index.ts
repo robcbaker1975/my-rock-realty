@@ -11,7 +11,7 @@ import { createWebsitePostAdmission } from "./websitePostAdmission";
 import { bindWebsiteResponseDrain, createWebsiteShutdown, websiteInquiryLifecycle, websiteProcessHealth } from "./websiteInquiryLifecycle";
 import { getPreviewProfile, renderAgentWebsitePreview, PREVIEW_CSP } from "../agentWebsitePreview";
 import { renderAgentPortal, AGENT_PORTAL_CSP } from "../agentPortal";
-import { allowLocalPreview } from "./localPreviewAdmission";
+import { allowLocalPreview, allowLocalPreviewImage } from "./localPreviewAdmission";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -204,6 +204,13 @@ async function startServer() {
     if (process.env.NODE_ENV !== "production") return next();
     // Skip API routes — POST redirects break browser fetch
     if (req.path.startsWith("/api/")) return next();
+    // The synthetic local agent template references existing public images.
+    // Never make a local HTTP exception for ordinary pages, arbitrary files,
+    // public hostnames or any request bearing proxy headers.
+    if (allowLocalPreviewImage(process.env.AGENT_WEBSITE_PREVIEW, req.method, {
+      remoteAddress:req.socket.remoteAddress, host:req.get("host"), rawHeaders:req.rawHeaders,
+      originalUrl:req.originalUrl, headers:req.headers,
+    })) return next();
     // Prefer x-forwarded-host (custom domain) over host header (Cloud Run hostname)
     const forwardedHost = req.headers["x-forwarded-host"];
     const host = (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost) || req.headers.host || "";
