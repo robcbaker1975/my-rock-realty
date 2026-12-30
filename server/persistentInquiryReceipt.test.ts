@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, rmSync, chmodSync, readFileSync, statSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, chmodSync, readFileSync, statSync, existsSync, renameSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPersistentInquiryReceiptGuard as guard, inspectPersistentInquiryStore, listPersistentInquiryHolds, backupPersistentInquiryStore } from "./_core/persistentInquiryReceipt";
@@ -125,5 +125,50 @@ describe("isolated durable website receipt claims",()=>{
     vi.stubEnv("WEBSITE_RECEIPT_MODE","durable");vi.stubEnv("WEBSITE_RECEIPT_DB_PATH","");vi.stubEnv("WEBSITE_RECEIPT_HMAC_KEY","");
     const send=vi.fn(async()=>({success:true}));
     expect(await deliverWebsiteInquiry(data,send)).toEqual({success:false});expect(send).not.toHaveBeenCalled();
+  });
+  it("holds cached replays and new deliveries when the original receipt directory disappears",async()=>{
+    const {g,dir}=setup();const send=vi.fn(async()=>({success:true}));
+    expect(await g.deliver(data,send)).toEqual({success:true});
+    const moved=dir+".moved";dirs.push(moved);renameSync(dir,moved);
+    expect(await g.deliver(data,send)).toEqual({success:false});
+    expect(await g.deliver({...data,message:"new synthetic intent"},send)).toEqual({success:false});
+    renameSync(moved,dir);
+    expect(await g.deliver(data,send)).toEqual({success:false});
+    expect(send).toHaveBeenCalledOnce();
+  });
+  it("rejects a valid same-key replacement store rather than using a detached connection",async()=>{
+    const {options,g,dir}=setup();const send=vi.fn(async()=>({success:true}));
+    const moved=dir+".moved";dirs.push(moved);renameSync(dir,moved);mkdirSync(dir,{mode:0o700});
+    const replacement=guard({...options,initialize:true});open.push(replacement);
+    expect(await g.deliver(data,send)).toEqual({success:false});
+    expect(send).not.toHaveBeenCalled();
+    expect(inspectPersistentInquiryStore(options.path,options.key).counts.pending).toBe(0);
+  });
+  it("does not dispatch after the claimed receipt pathname disappears",async()=>{
+    const {options,g,dir}=setup();const send=vi.fn(async()=>({success:true}));
+    const pending=g.deliver(data,send);const moved=dir+".moved";dirs.push(moved);renameSync(dir,moved);
+    expect(await pending).toEqual({success:false});expect(send).not.toHaveBeenCalled();
+    renameSync(moved,dir);
+    expect(inspectPersistentInquiryStore(options.path,options.key).counts.pending).toBe(1);
+    expect(await g.deliver(data,send)).toEqual({success:false});
+  });
+  it("holds a pending receipt if the pathname disappears during a provider operation",async()=>{
+    const {options,g,dir}=setup();let resolve!:(value:{success:boolean})=>void;
+    const send=vi.fn(()=>new Promise<{success:boolean}>(r=>{resolve=r;}));
+    const pending=g.deliver(data,send);await Promise.resolve();expect(send).toHaveBeenCalledOnce();
+    const moved=dir+".moved";dirs.push(moved);renameSync(dir,moved);
+    expect(await g.deliver(data,send)).toEqual({success:false});
+    resolve({success:true});expect(await pending).toEqual({success:false});
+    renameSync(moved,dir);
+    expect(inspectPersistentInquiryStore(options.path,options.key).counts.pending).toBe(1);
+    const reopened=reopen(options);expect(await reopened.deliver(data,send)).toEqual({success:false});
+    expect(send).toHaveBeenCalledOnce();
+  });
+  it("refuses to publish a verified backup when its source pathname disappears",async()=>{
+    const {options,g,dir}=setup();await g.deliver(data,async()=>({success:true}));
+    const out=mkdtempSync(join(tmpdir(),"myrock-backup-destination-"));dirs.push(out);
+    const dest=join(out,"backup.sqlite");const operation=backupPersistentInquiryStore(options.path,options.key,dest);
+    const moved=dir+".moved";dirs.push(moved);renameSync(dir,moved);
+    await expect(operation).rejects.toThrow();expect(existsSync(dest)).toBe(false);
   });
 });

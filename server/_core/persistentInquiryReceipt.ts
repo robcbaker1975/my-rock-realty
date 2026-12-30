@@ -22,6 +22,23 @@ function privateFile(path:string){
   const file=lstatSync(path);
   if(!file.isFile() || file.nlink!==1 || (file.mode&0o077)!==0 || realpathSync(path)!==path || (process.getuid && file.uid!==process.getuid())) throw new Error("Receipt file must be private, owned and canonical");
 }
+// A cached SQLite handle can survive a renamed/unmounted/replaced pathname.
+// Check the exact private directory and file identity before using that handle.
+// This observes path changes; it is not a mount reservation or an external durable hold.
+function pathnameIdentity(path:string){
+  privateFile(path);
+  const directory=lstatSync(dirname(path),{bigint:true}), file=lstatSync(path,{bigint:true});
+  if(!directory.isDirectory() || !file.isFile() || file.nlink!==1n ||
+    (directory.mode&0o077n)!==0n || (file.mode&0o077n)!==0n ||
+    (process.getuid && (directory.uid!==BigInt(process.getuid()) || file.uid!==BigInt(process.getuid())))) throw new Error("Receipt pathname identity unavailable");
+  return {directoryDev:directory.dev,directoryIno:directory.ino,fileDev:file.dev,fileIno:file.ino};
+}
+type PathnameIdentity=ReturnType<typeof pathnameIdentity>;
+function samePathname(path:string,expected:PathnameIdentity){
+  const actual=pathnameIdentity(path);
+  return actual.directoryDev===expected.directoryDev && actual.directoryIno===expected.directoryIno &&
+    actual.fileDev===expected.fileDev && actual.fileIno===expected.fileIno;
+}
 function receiptHasher(key:string){
   if(!/^[a-f0-9]{64}$/.test(key))throw new Error("Invalid receipt configuration");
   return (v:string)=>createHmac("sha256",Buffer.from(key,"hex")).update(v).digest("hex");
@@ -43,22 +60,22 @@ function inspectDb(db:InstanceType<typeof DatabaseSync>) {
   return {schemaVersion:SCHEMA_VERSION,counts,oldestUnresolvedAt:db.prepare("SELECT min(received_at) AS n FROM receipts WHERE status <> 'accepted'").get()?.n??null};
 }
 function openVerifiedReadOnly(path:string,key:string){
-  privateFile(path);const db=new DatabaseSync(path,{readOnly:true});
-  try{db.exec("PRAGMA busy_timeout=2000; PRAGMA query_only=ON;");validateStore(db,key);return db;}catch(e){db.close();throw e;}
+  const identity=pathnameIdentity(path),db=new DatabaseSync(path,{readOnly:true});
+  try{db.exec("PRAGMA busy_timeout=2000; PRAGMA query_only=ON;");validateStore(db,key);if(!samePathname(path,identity))throw new Error("Receipt pathname changed");return {db,identity};}catch(e){db.close();throw e;}
 }
-export function inspectPersistentInquiryStore(path:string,key:string){const db=openVerifiedReadOnly(path,key);try{return inspectDb(db);}finally{db.close();}}
+export function inspectPersistentInquiryStore(path:string,key:string){const {db,identity}=openVerifiedReadOnly(path,key);try{const report=inspectDb(db);if(!samePathname(path,identity))throw new Error("Receipt pathname changed");return report;}finally{db.close();}}
 /** Restricted operator-only read; returns receipt IDs but no fingerprints, email or phone keys. */
 export function listPersistentInquiryHolds(path:string,key:string,limit=100){
   if(!Number.isSafeInteger(limit)||limit<1||limit>200)throw new Error("Invalid held receipt limit");
-  const db=openVerifiedReadOnly(path,key);
-  try{return db.prepare("SELECT receipt_id,status,received_at,settled_at FROM receipts WHERE status <> 'accepted' ORDER BY received_at,receipt_id LIMIT ?").all(limit);}
+  const {db,identity}=openVerifiedReadOnly(path,key);
+  try{const result=db.prepare("SELECT receipt_id,status,received_at,settled_at FROM receipts WHERE status <> 'accepted' ORDER BY received_at,receipt_id LIMIT ?").all(limit);if(!samePathname(path,identity))throw new Error("Receipt pathname changed");return result;}
   finally{db.close();}
 }
 /** Native online backup, staged privately and atomically published with no overwrite.
  * Never restores or activates a store; a restored copy is a reconciliation hold.
  */
 export async function backupPersistentInquiryStore(path:string,key:string,destination:string){
-  const parent=privateDirectory(destination),db=openVerifiedReadOnly(path,key);
+  const parent=privateDirectory(destination),{db,identity}=openVerifiedReadOnly(path,key);
   let dir:string|undefined;
   try {
     dir=mkdtempSync(join(parent,".receipt-backup-"));
@@ -66,8 +83,11 @@ export async function backupPersistentInquiryStore(path:string,key:string,destin
     await backup(db,temp);
     const report=inspectPersistentInquiryStore(temp,key);
     const fd=openSync(temp,"r");try{fsyncSync(fd);}finally{closeSync(fd);}
+    if(!samePathname(path,identity))throw new Error("Receipt pathname changed");
     linkSync(temp,destination);
     const parentFd=openSync(parent,"r");try{fsyncSync(parentFd);}finally{closeSync(parentFd);}
+    // A published artifact may exist if the final check fails; do not delete or call it verified.
+    if(!samePathname(path,identity))throw new Error("Receipt pathname changed");
     return report;
   }finally{db.close();if(dir)rmSync(dir,{recursive:true,force:true});}
 }
@@ -85,7 +105,14 @@ export function createPersistentInquiryReceiptGuard(options: {
     ![maxEntries,maxRecent,maxPerContact,acceptedTtlMs].every(n=>Number.isSafeInteger(n)&&n>0)) throw new Error("Invalid receipt configuration");
   privateDirectory(path);
   if(initialize) closeSync(openSync(path,"wx",0o600));
-  privateFile(path);
+  const identity=pathnameIdentity(path);
+  let identityHeld=false;
+  function identityCurrent(){
+    if(identityHeld)return false;
+    try{if(samePathname(path,identity))return true;}catch{/* fail closed */}
+    identityHeld=true; // No automatic rearm even if the original pathname reappears.
+    return false;
+  }
   const hmac=receiptHasher(key);
   const keyCheck=hmac("website-receipt-store-key-check-v1");
   const db=new DatabaseSync(path);
@@ -97,6 +124,7 @@ export function createPersistentInquiryReceiptGuard(options: {
       db.exec("COMMIT");
     }
     validateStore(db,key);
+    if(!identityCurrent())throw new Error("Receipt pathname changed");
   } catch(e) {db.close();throw e;}
   function fingerprint(data:ContactFormData) {
     const {timestamp,receiptId,serverReceivedAt,receiptDurability,...details}=data;
@@ -105,6 +133,7 @@ export function createPersistentInquiryReceiptGuard(options: {
   }
   const inflight=new Map<string,Promise<ContactResult>>();
   async function deliver(data:ContactFormData,send:Send):Promise<ContactResult> {
+    if(!identityCurrent())return failure();
     const hash=fingerprint(data);
     const active=inflight.get(hash);
     if(active) return active;
@@ -118,7 +147,7 @@ export function createPersistentInquiryReceiptGuard(options: {
       db.exec("BEGIN IMMEDIATE");
       db.prepare("DELETE FROM receipts WHERE status='accepted' AND settled_at<=? AND received_at<=?").run(time-acceptedTtlMs,time-600000);
       const existing=db.prepare("SELECT fingerprint,receipt_id,status FROM receipts WHERE fingerprint=?").get(hash) as Receipt|undefined;
-      if(existing) {db.exec("COMMIT");return {success:existing.status==="accepted" || existing.status==="accepted_review"};}
+      if(existing) {db.exec("COMMIT");return {success:identityCurrent() && (existing.status==="accepted" || existing.status==="accepted_review")};}
       const total=Number(db.prepare("SELECT count(*) AS n FROM receipts").get()?.n);
       const recent=Number(db.prepare("SELECT count(*) AS n FROM receipts WHERE received_at>?").get(time-600000)?.n);
       const emailCount=Number(db.prepare("SELECT count(*) AS n FROM receipts WHERE email_key=? AND received_at>?").get(emailKey,time-600000)?.n);
@@ -128,12 +157,19 @@ export function createPersistentInquiryReceiptGuard(options: {
       db.prepare("INSERT INTO receipts(fingerprint,receipt_id,status,received_at,settled_at,email_key,phone_key) VALUES(?,?,'pending',?,NULL,?,?)").run(hash,receiptId,time,emailKey,phoneKey);
       db.exec("COMMIT");
     } catch {try {db.exec("ROLLBACK");}catch{} return failure();}
-    const task=Promise.resolve().then(()=>send({...data,receiptId,serverReceivedAt:new Date(time).toISOString(),receiptDurability:"persistent"}))
+    const task=Promise.resolve().then(()=>{
+      // The pending claim may already exist. Never dispatch via an invalidated handle.
+      if(!identityCurrent())return failure();
+      return send({...data,receiptId,serverReceivedAt:new Date(time).toISOString(),receiptDurability:"persistent"});
+    })
       .then(r=>({accepted:r.success===true,review:r.reconciliationRequired===true}),()=>({accepted:false,review:true}))
       .then(({accepted,review})=>{
         try {
+          // A provider may have accepted already. Leave pending on the old store,
+          // and report unconfirmed rather than settling against a detached handle.
+          if(!identityCurrent())return failure();
           const result=db.prepare("UPDATE receipts SET status=?,settled_at=? WHERE fingerprint=? AND receipt_id=? AND status='pending'").run(accepted?(review?"accepted_review":"accepted"):"held",now(),hash,receiptId);
-          return {success:accepted && Number(result.changes)===1};
+          return {success:identityCurrent() && accepted && Number(result.changes)===1};
         }catch{return failure();}
       }).finally(()=>{inflight.delete(hash);});
     inflight.set(hash,task);
