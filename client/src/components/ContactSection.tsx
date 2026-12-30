@@ -336,7 +336,7 @@ export default function ContactSection() {
                 </p>
               </div>
 
-              {error && <p role="alert" className="text-red-300 text-sm">{error}</p>}
+              {error && <p role="alert" className="text-red-300 text-sm">{error} <a href="tel:+17203636544" className="underline underline-offset-2">Call My Rock Realty</a> for help before resubmitting.</p>}
 
               {/* Submit */}
               <button
