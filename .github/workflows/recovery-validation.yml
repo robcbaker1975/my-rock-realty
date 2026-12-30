@@ -3,15 +3,6 @@ on:
   push:
     branches:
       - recovery/apex-hardening-20261229
-    paths:
-      - '.github/workflows/recovery-validation.yml'
-      - '.node-version'
-      - 'server/**'
-      - 'shared/**'
-      - 'scripts/**'
-      - 'client/src/**'
-      - 'client/index.html'
-      - 'client/public/**'
 permissions:
   contents: read
 jobs:

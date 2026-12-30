@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, rmSync, chmodSync, readFileSync, statSync, existsSync, renameSync, mkdirSync } from "node:fs";
+import { mkdtempSync, rmSync, chmodSync, readFileSync, statSync, existsSync, renameSync, mkdirSync, readdirSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPersistentInquiryReceiptGuard as guard, inspectPersistentInquiryStore, listPersistentInquiryHolds, backupPersistentInquiryStore } from "./_core/persistentInquiryReceipt";
@@ -170,5 +170,26 @@ describe("isolated durable website receipt claims",()=>{
     const dest=join(out,"backup.sqlite");const operation=backupPersistentInquiryStore(options.path,options.key,dest);
     const moved=dir+".moved";dirs.push(moved);renameSync(dir,moved);
     await expect(operation).rejects.toThrow();expect(existsSync(dest)).toBe(false);
+  });
+  it.each(["destination","staging","file","permission"] as const)("refuses substituted backup %s and preserves uncertain staging",async(kind)=>{
+    const {options,g}=setup();const stale=setup();close(stale.g);
+    const send=vi.fn(async()=>({success:true}));
+    await g.deliver(data,send);
+    expect(inspectPersistentInquiryStore(options.path,options.key).counts.accepted).toBe(1);
+    const out=mkdtempSync(join(tmpdir(),"myrock-backup-destination-"));dirs.push(out);
+    const dest=join(out,"backup.sqlite"),operation=backupPersistentInquiryStore(options.path,options.key,dest);
+    const stage=readdirSync(out).find(n=>n.startsWith(".receipt-backup-"))!;
+    expect(stage).toBeTruthy();
+    const stageDir=join(out,stage),temp=join(stageDir,"copy.sqlite"),moved=out+".moved";dirs.push(moved);
+    if(kind==="destination"){renameSync(out,moved);mkdirSync(out,{mode:0o700});mkdirSync(stageDir,{mode:0o700});}
+    if(kind==="staging"){renameSync(stageDir,moved);mkdirSync(stageDir,{mode:0o700});}
+    if(kind==="file")renameSync(temp,moved);
+    if(kind==="permission")chmodSync(out,0o755);
+    else {copyFileSync(stale.options.path,temp);chmodSync(temp,0o600);}
+    await expect(operation).rejects.toThrow();
+    expect(existsSync(dest)).toBe(false);
+    expect(existsSync(stageDir)).toBe(true);
+    if(kind!=="permission")expect(inspectPersistentInquiryStore(temp,options.key).counts.accepted).toBe(0);
+    expect(send).toHaveBeenCalledOnce();
   });
 });

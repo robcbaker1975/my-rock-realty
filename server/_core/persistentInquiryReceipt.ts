@@ -71,25 +71,75 @@ export function listPersistentInquiryHolds(path:string,key:string,limit=100){
   try{const result=db.prepare("SELECT receipt_id,status,received_at,settled_at FROM receipts WHERE status <> 'accepted' ORDER BY received_at,receipt_id LIMIT ?").all(limit);if(!samePathname(path,identity))throw new Error("Receipt pathname changed");return result;}
   finally{db.close();}
 }
+// Destination and staging identities must remain the same across the async backup.
+// A same-key, valid but stale replacement is not a backup of this operation.
+function backupDirectoryIdentity(path:string){
+  const parent=privateDirectory(path), directory=lstatSync(parent,{bigint:true});
+  if(!directory.isDirectory() || (directory.mode&BigInt(0o077))!==BigInt(0) ||
+    (process.getuid && directory.uid!==BigInt(process.getuid())))throw new Error("Backup directory identity unavailable");
+  return {directoryDev:directory.dev,directoryIno:directory.ino};
+}
+function sameBackupDirectory(path:string,expected:ReturnType<typeof backupDirectoryIdentity>){
+  try{
+    const actual=backupDirectoryIdentity(path);
+    return actual.directoryDev===expected.directoryDev && actual.directoryIno===expected.directoryIno;
+  }catch{return false;}
+}
+function sameBackupFile(path:string,expected:PathnameIdentity){
+  try{
+    const file=lstatSync(path,{bigint:true});
+    return file.isFile() && (file.nlink===BigInt(1)||file.nlink===BigInt(2)) &&
+      (file.mode&BigInt(0o077))===BigInt(0) &&
+      (!process.getuid || file.uid===BigInt(process.getuid())) &&
+      file.dev===expected.fileDev && file.ino===expected.fileIno && realpathSync(path)===path;
+  }catch{return false;}
+}
 /** Native online backup, staged privately and atomically published with no overwrite.
  * Never restores or activates a store; a restored copy is a reconciliation hold.
  */
 export async function backupPersistentInquiryStore(path:string,key:string,destination:string){
-  const parent=privateDirectory(destination),{db,identity}=openVerifiedReadOnly(path,key);
-  let dir:string|undefined;
+  const parent=privateDirectory(destination),destinationIdentity=backupDirectoryIdentity(destination),{db,identity}=openVerifiedReadOnly(path,key);
+  let dir:string|undefined,temp:string|undefined,stagingIdentity:PathnameIdentity|undefined;
+  let publicationVerified=false;
+  function destinationCurrent(){
+    return sameBackupDirectory(destination,destinationIdentity);
+  }
+  function stagingDirectoryCurrent(){
+    return !!temp && !!stagingIdentity && sameBackupDirectory(temp,stagingIdentity);
+  }
+  function checkStaging(){
+    if(!destinationCurrent() || !temp || !stagingIdentity || !samePathname(temp,stagingIdentity))throw new Error("Backup destination or staging pathname changed");
+  }
   try {
+    if(!destinationCurrent())throw new Error("Backup destination pathname changed");
     dir=mkdtempSync(join(parent,".receipt-backup-"));
-    const temp=join(dir,"copy.sqlite");closeSync(openSync(temp,"wx",0o600));
+    temp=join(dir,"copy.sqlite");closeSync(openSync(temp,"wx",0o600));
+    stagingIdentity=pathnameIdentity(temp);
+    checkStaging();
     await backup(db,temp);
+    checkStaging();
     const report=inspectPersistentInquiryStore(temp,key);
     const fd=openSync(temp,"r");try{fsyncSync(fd);}finally{closeSync(fd);}
     if(!samePathname(path,identity))throw new Error("Receipt pathname changed");
+    checkStaging();
     linkSync(temp,destination);
     const parentFd=openSync(parent,"r");try{fsyncSync(parentFd);}finally{closeSync(parentFd);}
-    // A published artifact may exist if the final check fails; do not delete or call it verified.
+    // A published artifact may exist if a final check fails; do not delete or call it verified.
     if(!samePathname(path,identity))throw new Error("Receipt pathname changed");
+    if(!destinationCurrent() || !stagingDirectoryCurrent() || !sameBackupFile(temp,stagingIdentity) ||
+      !sameBackupFile(destination,stagingIdentity))throw new Error("Backup destination or staging pathname changed");
+    publicationVerified=true;
     return report;
-  }finally{db.close();if(dir)rmSync(dir,{recursive:true,force:true});}
+  }finally{
+    db.close();
+    // Never recursively remove a replacement directory or a substitute staged file.
+    // A detached or uncertain staging artifact needs separate operator reconciliation.
+    if(dir && temp && stagingIdentity && destinationCurrent() && stagingDirectoryCurrent() &&
+      sameBackupFile(temp,stagingIdentity))rmSync(dir,{recursive:true,force:true});
+    else if(publicationVerified)throw new Error("Backup staging cleanup identity uncertain");
+    if(publicationVerified && (!destinationCurrent() || !stagingIdentity ||
+      !sameBackupFile(destination,stagingIdentity)))throw new Error("Backup publication identity uncertain");
+  }
 }
 
 /** Single-host durable exact-replay protection. Never use on a shared network disk.
