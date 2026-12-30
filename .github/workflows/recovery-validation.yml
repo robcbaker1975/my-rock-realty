@@ -2,9 +2,10 @@ name: Isolated website recovery validation
 on:
   push:
     branches:
-      - recovery/lead-delivery-20261227
+      - recovery/apex-hardening-20261229
     paths:
       - '.github/workflows/recovery-validation.yml'
+      - '.node-version'
       - 'server/**'
       - 'shared/**'
       - 'scripts/**'
@@ -26,11 +27,17 @@ jobs:
           git fetch --depth=1 https://github.com/robcbaker1975/my-rock-realty.git "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Select exact QA Node runtime
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
       - name: Install pinned dependencies without lifecycle scripts
         id: install
         shell: bash
         run: |
           set -euo pipefail
+          test "$(node --version)" = "v24.24.0"
           node --version
           npm install --global pnpm@10.4.1 --ignore-scripts
           pnpm --version
@@ -343,14 +350,36 @@ jobs:
           print('PASS cross-site and malformed request rejection, size guard and fixed canonical redirect')
           print('PASS legacy third-party form and tag scripts absent from sitemap responses')
           print('No live lead submissions, live provider requests or credentials.')
+          def preview_request(port, path, method='GET', headers=None):
+              conn=http.client.HTTPConnection('127.0.0.1',port,timeout=10)
+              try:
+                  conn.request(method,path,headers=headers or {})
+                  response=conn.getresponse()
+                  return response.status,response.getheader('Content-Type',''),response.read()
+              finally: conn.close()
           for slug in ('myrock-agent','alternate-brand'):
               path='/__agent-preview/'+slug
-              status, kind, body=request(path)
+              status, kind, body=preview_request(18641,path)
               assert status==200 and 'text/html' in kind and b'noindex,nofollow,noarchive' in body and b'id="preview-inquiry"' in body
               assert b'leadconnector' not in body.lower() and b'googletagmanager' not in body.lower() and b'mbb2.com' not in body.lower()
-              status,kind,body=request(path,'POST')
+              status,kind,body=preview_request(18641,path,'POST')
               assert status==405
-          status,kind,body=request('/__agent-preview/unregistered')
+              # The previous public-host/proxy request is now explicitly denied.
+              for headers in [
+                  {'Host':'myrockhomes.com'},
+                  {'X-Forwarded-Proto':'https'},
+                  {'Forwarded':'for=127.0.0.1'},
+                  {'X-Real-IP':'127.0.0.1'},
+                  {'CF-Connecting-IP':'127.0.0.1'},
+                  {'Sec-Fetch-Site':'cross-site'},
+              ]:
+                  status,kind,body=preview_request(18641,path,headers=headers)
+                  assert status==404 and b'preview-inquiry' not in body
+              for suffix in ('?preview=1','/private'):
+                  status,kind,body=preview_request(18641,path+suffix)
+                  assert status==404
+              assert preview_request(18642,path)[0]==404
+          status,kind,body=preview_request(18641,'/__agent-preview/unregistered')
           assert status==404
           conn=http.client.HTTPConnection('127.0.0.1',18642,timeout=10)
           try:
@@ -405,3 +434,9 @@ jobs:
           PY
           CHROME_BIN=$(command -v google-chrome || command -v chromium || command -v chromium-browser)
           env -i PATH="$PATH" HOME="$HOME" CHROME_BIN="$CHROME_BIN" node scripts/mobile-browser-qa.mjs
+      - name: Native built website lifecycle and health acceptance
+        if: always() && steps.build.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          env -i PATH="$PATH" HOME="$HOME" CI=1 node scripts/website-native-lifecycle-qa.mjs

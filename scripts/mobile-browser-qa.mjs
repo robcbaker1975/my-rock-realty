@@ -201,6 +201,8 @@ try {
     assert.ok(await ev("!!document.querySelector('nav a[href=\"/buying-a-home-colorado/#contact-rob\"]')"));
     console.log("PASS mobile foundation shell and safe navigation",path);
   }
+  // Both isolated preview namespaces deliberately deny all proxy headers.
+  await send("Network.setExtraHTTPHeaders",{headers:{}});
   for (const [slug,tier,feature,excluded,width,height] of [
     ["myrock-agent","growth","idxSearch","referral",390,844],
     ["alternate-brand","starter","referral","idxSearch",1440,900]
@@ -224,8 +226,6 @@ try {
     assert.equal(intakeRequests,before);
     console.log("PASS agent template",slug,tier,width,"responsive branding, feature isolation, offline inquiry");
   }
-  // The gateway deliberately rejects proxy headers even on loopback.
-  await send("Network.setExtraHTTPHeaders",{headers:{}});
   for(const [width,height] of [[320,640],[390,844],[1440,900]]) {
     await size(width,height,width<800);
     const before=intakeRequests, blockedBefore=blocked;

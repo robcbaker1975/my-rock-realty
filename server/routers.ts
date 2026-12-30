@@ -6,6 +6,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { sendContactEmail } from "./contact";
 import { deliverWebsiteInquiry } from "./_core/inquiryReceipt";
+import { websiteInquiryLifecycle } from "./_core/websiteInquiryLifecycle";
 
 /**
  * contactInputSchema
@@ -67,8 +68,14 @@ export const appRouter = router({
     submit: publicProcedure
       .input(contactInputSchema)
       .mutation(async ({ input }) => {
-        const result = await deliverWebsiteInquiry(input, sendContactEmail);
-        if (!result.success) {
+        const operation = await websiteInquiryLifecycle.run(() => deliverWebsiteInquiry(input, sendContactEmail));
+        if (!operation.admitted) {
+          throw new TRPCError({
+            code: "SERVICE_UNAVAILABLE",
+            message: "Website inquiry intake is temporarily unavailable. Please contact My Rock Realty directly.",
+          });
+        }
+        if (!operation.value.success) {
           throw new TRPCError({
             code: "SERVICE_UNAVAILABLE",
             message: "We could not confirm receipt. Please contact My Rock Realty directly before resubmitting.",

@@ -8,8 +8,10 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { createWebsitePostAdmission } from "./websitePostAdmission";
+import { bindWebsiteResponseDrain, createWebsiteShutdown, websiteInquiryLifecycle, websiteProcessHealth } from "./websiteInquiryLifecycle";
 import { getPreviewProfile, renderAgentWebsitePreview, PREVIEW_CSP } from "../agentWebsitePreview";
 import { renderAgentPortal, AGENT_PORTAL_CSP } from "../agentPortal";
+import { allowLocalPreview } from "./localPreviewAdmission";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -33,6 +35,26 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 async function startServer() {
   const app = express();
   const server = createServer(app);
+  // Production only. Reviewed candidate; deploy only after native platform cutoff acceptance.
+  // No forced success, provider retry, or forced process exit on a drain hold.
+  if (process.env.NODE_ENV === "production") {
+    bindWebsiteResponseDrain(server, websiteInquiryLifecycle);
+    const shutdown = createWebsiteShutdown(server, websiteInquiryLifecycle, 20000);
+    let signalled = false;
+    const onSignal = () => {
+      if (signalled) return;
+      signalled = true;
+      void shutdown().then(result => {
+        console.log("[Website] Shutdown:", result, "active:", websiteInquiryLifecycle.status().active);
+        if (result !== "DRAINED") process.exitCode = 1;
+      }, () => { console.error("[Website] Shutdown unverified"); process.exitCode = 1; });
+    };
+    // Registered before intake starts; duplicate signals must not restart shutdown.
+    process.on("SIGTERM", onSignal);
+    process.on("SIGINT", onSignal);
+  }
+
+
 
   // ── Security headers ────────────────────────────────────────────────────────
   // Remove Express fingerprint
@@ -98,8 +120,10 @@ async function startServer() {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
     res.setHeader("Content-Security-Policy", PREVIEW_CSP);
-    const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress || "");
-    if (process.env.AGENT_WEBSITE_PREVIEW !== "1" || !local) {
+    if (!allowLocalPreview(process.env.AGENT_WEBSITE_PREVIEW, "agent", {
+      remoteAddress: req.socket.remoteAddress, host: req.get("host"), rawHeaders: req.rawHeaders,
+      originalUrl: req.originalUrl, headers: req.headers,
+    })) {
       res.status(404).type("text").send("Not found");
       return;
     }
@@ -123,11 +147,10 @@ async function startServer() {
     res.setHeader("Content-Security-Policy", AGENT_PORTAL_CSP);
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Referrer-Policy", "no-referrer");
-    const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress || "");
-    const localHost = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/.test(req.get("host") || "");
-    const forwarded = Object.keys(req.headers).some(k => k === "forwarded" || k.startsWith("x-forwarded-"));
-    if (process.env.AGENT_PORTAL_PREVIEW !== "1" || !local || !localHost || forwarded ||
-        !/^\/__portal-preview\/?$/.test(req.originalUrl)) {
+    if (!allowLocalPreview(process.env.AGENT_PORTAL_PREVIEW, "portal", {
+      remoteAddress: req.socket.remoteAddress, host: req.get("host"), rawHeaders: req.rawHeaders,
+      originalUrl: req.originalUrl, headers: req.headers,
+    })) {
       res.status(404).type("text").send("Not found"); return;
     }
     if (req.method !== "GET" && req.method !== "HEAD") {
@@ -136,6 +159,10 @@ async function startServer() {
     }
     res.status(200).type("html").send(renderAgentPortal());
   });
+
+  // This route reports web-process availability only, not safe lead delivery or backups.
+  // Keep private provider, receipt and monitoring details out of the public response.
+  app.all("/api/website-health", (req, res) => websiteProcessHealth(req, res, websiteInquiryLifecycle));
 
   const postAdmission=createWebsitePostAdmission();
   // Public tRPC forms need bounded JSON only. No active file-upload route.
@@ -283,6 +310,7 @@ async function startServer() {
   // Render's port scanner uses IPv4 — binding only on '::' without dual-stack
   // means Render cannot detect the open port, causing a port scan timeout.
   // In development, keep the default behavior (no host restriction).
+  if (websiteInquiryLifecycle.status().draining) return;
   if (process.env.NODE_ENV === "production") {
     server.listen(port, "0.0.0.0", () => {
       console.log(`Server running on http://0.0.0.0:${port}/`);
