@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - recovery/apex-hardening-20261229
+      - recovery/joshua-website-v1.7-20261230
 permissions:
   contents: read
 jobs:

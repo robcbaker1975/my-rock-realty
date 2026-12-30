@@ -46,7 +46,6 @@ function CTAButton({ className = "" }: { className?: string }) {
   return (
     <a
       href="#joinus-contact"
-      onClick={(e: React.MouseEvent) => { e.preventDefault(); document.getElementById('joinus-contact')?.scrollIntoView({ behavior: 'smooth' }); }}
       className={`inline-flex items-center justify-center gap-2 font-semibold rounded transition-all duration-200 bg-gold text-charcoal hover:bg-gold-light hover:shadow-lg px-7 py-4 text-[15px] sm:text-base no-underline ${className}`}
       style={{ fontFamily: "'Outfit', sans-serif" }}
     >
@@ -57,7 +56,15 @@ function CTAButton({ className = "" }: { className?: string }) {
 }
 
 export default function JoinUs() {
-  useEffect(() => { window.scrollTo(0, 0); }, []);
+  useEffect(() => {
+    // A recruiting campaign can link directly to the existing inquiry section.
+    // Do not override a requested fragment with the default page-top reset.
+    if (window.location.hash === "#joinus-contact") {
+      document.getElementById("joinus-contact")?.scrollIntoView({ block: "start" });
+    } else if (!window.location.hash) {
+      window.scrollTo(0, 0);
+    }
+  }, []);
 
   return (
     <div className="hub-page min-h-screen bg-warm-white">
@@ -630,7 +637,7 @@ export default function JoinUs() {
       {/* ═══════════════════════════════════════════════════
           AGENT INQUIRY FORM
       ═══════════════════════════════════════════════════ */}
-      <section id="joinus-contact" className="py-12 sm:py-16 md:py-20 bg-warm-white border-t border-gold/10">
+      <section id="joinus-contact" tabIndex={-1} className="py-12 sm:py-16 md:py-20 bg-warm-white border-t border-gold/10">
         <div className="container max-w-3xl">
           <div className="bg-charcoal text-cream rounded-xl p-4 sm:p-8">
             <ClientInquiryForm variant="agent" source="Join Us" title="Tell Rob About Your Situation" />

@@ -19,7 +19,7 @@ import { WEBSITE_SMS_DISCLOSURE_VERSION, WEBSITE_SMS_TRANSACTIONAL_COPY, WEBSITE
  * Do not add new variants here without updating formVariants.ts and the server schema.
  */
 
-import { useState, useRef, useId } from "react";
+import { useState, useRef, useId, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { collectLeadMetadata } from "@/lib/leadMetadata";
 import { FORM_VARIANTS, type FormVariant } from "@/lib/formVariants";
@@ -74,6 +74,9 @@ export default function LeadForm({
   const config = FORM_VARIANTS[variant];
   const formId = useId();
   const submitting = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const focusResult = useRef(false);
 
   // Visible field state
   const [name, setName] = useState("");
@@ -119,6 +122,10 @@ export default function LeadForm({
 
   const contactMutation = trpc.contact.submit.useMutation({
     onSuccess: () => {
+      // Return focus only if it was still in this form (or fell to the body
+      // when the submit button was disabled). Do not steal focus elsewhere.
+      const active = document.activeElement;
+      focusResult.current = active === document.body || !!formRef.current?.contains(active);
       setSubmitted(true);
       setError(null);
     },
@@ -127,6 +134,10 @@ export default function LeadForm({
       setError(err.message || "Receipt could not be confirmed. Please contact My Rock Realty directly before resubmitting.");
     },
   });
+
+  useEffect(() => {
+    if (submitted && focusResult.current) resultRef.current?.focus();
+  }, [submitted]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -191,7 +202,7 @@ export default function LeadForm({
 
   if (submitted) {
     return (
-      <div role="status" className={`flex flex-col items-center justify-center py-10 text-center ${className}`}>
+      <div ref={resultRef} tabIndex={-1} role="status" className={`flex flex-col items-center justify-center py-10 text-center ${className}`}>
         <CheckCircle className="w-12 h-12 text-[#C9A96E] mb-4" />
         <p className={`text-lg font-semibold ${dark ? "text-[#F5F0EB]" : "text-[#292524]"}`}>{config.successMessage}</p>
       </div>
@@ -203,7 +214,7 @@ export default function LeadForm({
   const f = config.fields;
 
   return (
-    <form onSubmit={handleSubmit} data-dark={dark} className={`website-lead-form flex flex-col gap-4 ${dark ? "text-[#F5F0EB]" : ""} ${className}`}>
+    <form ref={formRef} onSubmit={handleSubmit} data-dark={dark} className={`website-lead-form flex flex-col gap-4 ${dark ? "text-[#F5F0EB]" : ""} ${className}`}>
       {title && (
         <div className="mb-2">
           <h3 className={`text-xl font-semibold ${dark ? "text-[#F5F0EB]" : "text-[#292524]"}`}>{title}</h3>
@@ -619,7 +630,7 @@ export default function LeadForm({
 
       {/* Error */}
       {error && (
-        <p role="alert" className={`text-sm ${dark ? "text-red-300" : "text-red-700"}`}>{error}</p>
+        <p role="alert" className={`text-sm ${dark ? "text-red-300" : "text-red-700"}`}>{error} <a href="tel:+17203636544" className="underline underline-offset-2">Call My Rock Realty</a> for help before resubmitting.</p>
       )}
 
       {/* Submit */}

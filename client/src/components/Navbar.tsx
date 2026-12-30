@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useId } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, ChevronDown, MapPin, Phone } from "lucide-react";
@@ -16,10 +16,10 @@ const navLinks = [
 ];
 
 const marketLinks = [
-  { label: "Denver", href: "/denver-homes-for-sale" },
-  { label: "Boulder", href: "/boulder-homes-for-sale" },
+  { label: "Denver", href: "/denver-homes-for-sale/" },
+  { label: "Boulder", href: "/boulder-homes-for-sale/" },
   { label: "Colorado Springs", href: "/colorado-springs-co-homes-for-sale" },
-  { label: "Fort Collins", href: "/fort-collins-homes-for-sale" },
+  { label: "Fort Collins", href: "/fort-collins-co-homes-for-sale/" },
 ];
 
 const coloradoSpringsNeighborhoods = [
@@ -48,12 +48,14 @@ const coloradoSpringsNeighborhoods = [
 
 // Secondary links — not part of main consumer funnel
 const JOIN_HREF = "/join-us";
-const COACHING_HREF = "/coaching";
+const COACHING_HREF = "/real-estate-coaching";
 
 /** Inline Markets dropdown for desktop nav rows */
 function MarketsDropdown({ textClass }: { textClass: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panelId = `markets-${useId()}`;
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -64,24 +66,26 @@ function MarketsDropdown({ textClass }: { textClass: string }) {
   }, []);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative"
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false); }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); trigger.current?.focus(); setOpen(false); }
+      }}>
       <button
+        ref={trigger}
+        type="button"
         onClick={() => setOpen((v) => !v)}
         className={`flex items-center gap-1 px-3 py-2 text-sm font-medium tracking-wide transition-colors rounded hover:text-gold ${textClass}`}
         style={{ fontFamily: "'Outfit', sans-serif" }}
-        aria-haspopup="true"
+        aria-controls={panelId}
         aria-expanded={open}
       >
         Markets
         <ChevronDown size={14} className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.15 }}
+      <div
+            id={panelId}
+            hidden={!open}
             className="absolute left-0 top-full mt-1 w-56 bg-charcoal/98 backdrop-blur-md border border-white/10 rounded-lg shadow-xl z-50 py-1.5"
           >
             {marketLinks.map((m) => (
@@ -114,9 +118,7 @@ function MarketsDropdown({ textClass }: { textClass: string }) {
                 ))}
               </div>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </div>
     </div>
   );
 }

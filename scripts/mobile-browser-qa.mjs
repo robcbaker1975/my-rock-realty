@@ -19,7 +19,7 @@ try {
   const tab=await until(async()=> (await (await fetch("http://127.0.0.1:9229/json/list")).json()).find(t=>t.type==="page"), "Chrome page");
   ws=new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise((resolve,reject)=>{ws.addEventListener("open",resolve,{once:true});ws.addEventListener("error",reject,{once:true});});
-  const pending=new Map();let id=0, intakeRequests=0, blocked=0, mockSuccess=false, lastIntakeBody="";
+  const pending=new Map();let id=0, intakeRequests=0, blocked=0, mockSuccess=false, lastIntakeBody="", holdMockReceipt=false, heldMockReceipt=null;
   function send(method,params={}) {
     return new Promise((resolve,reject)=>{
       const n=++id; pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));
@@ -37,7 +37,9 @@ try {
         if(mockSuccess) {
           const result={result:{data:{json:{success:true}}}};
           const payload=request.url.includes("batch=1")?[result]:result;
-          void send("Fetch.fulfillRequest",{requestId,responseCode:200,responseHeaders:[{name:"Content-Type",value:"application/json"}],body:Buffer.from(JSON.stringify(payload)).toString("base64")});
+          const response={requestId,responseCode:200,responseHeaders:[{name:"Content-Type",value:"application/json"}],body:Buffer.from(JSON.stringify(payload)).toString("base64")};
+          if (holdMockReceipt && !heldMockReceipt) heldMockReceipt=response;
+          else void send("Fetch.fulfillRequest",response);
           return;
         }
       }
@@ -82,6 +84,33 @@ try {
   await waitFor("!document.querySelector('dialog').open && document.body.style.overflow!=='hidden'","desktop resize closes modal");
   assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth+1"));
   console.log("PASS desktop resize and scroll restoration");
+  // Exercise both desktop rows in the same existing browser session.
+  const marketButton = "([...document.querySelectorAll('nav button[aria-controls^=markets-]')].find(e=>e.getClientRects().length>0))";
+  const panel = "document.getElementById("+marketButton+".getAttribute('aria-controls'))";
+  const tabKey=async()=>{await send("Input.dispatchKeyEvent",{type:"keyDown",key:"Tab",code:"Tab",windowsVirtualKeyCode:9});await send("Input.dispatchKeyEvent",{type:"keyUp",key:"Tab",code:"Tab",windowsVirtualKeyCode:9});};
+  const seenMarketPanels=new Set();
+  for(const y of [0,180]) {
+    await ev("window.scrollTo({top:"+y+",behavior:'instant'})");
+    await waitFor((y===0?"scrollY<=60":"scrollY>60")+" && !!"+marketButton,"desktop navigation row visible");
+    await until(async()=>!seenMarketPanels.has(await ev(marketButton+".getAttribute('aria-controls')")),"distinct desktop market row");
+    seenMarketPanels.add(await ev(marketButton+".getAttribute('aria-controls')"));
+    assert.ok(await ev(panel+".hidden && "+panel+".getClientRects().length===0"));
+    await ev(marketButton+".focus()");await tabKey();
+    assert.ok(await ev("!"+panel+".contains(document.activeElement)"),"closed panel is skipped by keyboard");
+    await ev(marketButton+".focus();"+marketButton+".click()");
+    await waitFor(marketButton+".getAttribute('aria-expanded')==='true'","desktop markets open");
+    await tabKey();
+    await waitFor(panel+".contains(document.activeElement)","Tab enters open market panel");
+    await esc();
+    await waitFor(marketButton+".getAttribute('aria-expanded')==='false' && document.activeElement==="+marketButton+" && "+panel+".hidden","desktop Escape restores focus and hides panel");
+    await ev(marketButton+".click()");
+    await waitFor(marketButton+".getAttribute('aria-expanded')==='true'","desktop markets reopen");
+    await ev(panel+".querySelector('a').focus();[...document.querySelectorAll('nav a')].find(e=>e.getClientRects().length>0).focus()");
+    await waitFor(marketButton+".getAttribute('aria-expanded')==='false' && "+panel+".hidden","desktop focus exit closes markets");
+  }
+  assert.equal(seenMarketPanels.size,2);
+  assert.ok(await ev("!!document.querySelector('nav a[href=\"/fort-collins-co-homes-for-sale/\"]') && !!document.querySelector('nav a[href=\"/real-estate-coaching\"]') && !document.querySelector('nav a[href=\"/fort-collins-homes-for-sale\"]') && !document.querySelector('nav a[href=\"/coaching\"]')"));
+  console.log("PASS both desktop disclosures: closed tab order, open Tab, Escape, focus exit and canonical links");
   const fill=async(sel,v)=>ev("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,"+JSON.stringify(v)+");e.dispatchEvent(new Event('input',{bubbles:true}));})()");
   async function testForm(path,formSelector,success) {
     await size(390,844);await goto(path);
@@ -100,9 +129,12 @@ try {
     await fill(q('input[type=text]'),"Synthetic QA");
     await fill(q('input[type=email]'),"qa@example.invalid");
     const before=intakeRequests;mockSuccess=success;
-    await ev("(()=>{const f=document.querySelector("+JSON.stringify(formSelector)+");f.requestSubmit();f.requestSubmit();})()");
-    if(success) await waitFor("!!document.querySelector('[data-inquiry-form] [role=status]')","mock confirmed receipt");
-    else await waitFor("!!document.querySelector('#contact form [role=alert]')","unconfirmed receipt error");
+    await ev("(()=>{const f=document.querySelector("+JSON.stringify(formSelector)+");f.querySelector('input[type=email]').focus();f.requestSubmit();f.requestSubmit();})()");
+    if(success) {
+      await waitFor("document.activeElement.matches('[data-inquiry-form] [role=status]')","mock confirmed receipt receives focus");
+    } else {
+      await waitFor("!!document.querySelector('#contact form [role=alert] a[href=\"tel:+17203636544\"]')","unconfirmed receipt actionable error");
+    }
     assert.equal(intakeRequests-before,1,"rapid duplicate submit");
     console.log("PASS",path,"touch targets, phone-dependent opt-in, duplicate submit and",success?"mock confirmation":"safe error");
   }
@@ -162,15 +194,29 @@ try {
     console.log("PASS agent inquiry",interest,"mobile, separate classification, duplicate-safe and no provisioning");
   }
   await size(390,844);
+  await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  await send("Page.navigate",{url:base+"/join-us#joinus-contact"});
+  await waitFor("document.readyState==='complete' && location.pathname==='/join-us' && location.hash==='#joinus-contact' && !!document.querySelector('#joinus-contact form')","direct recruiting fragment loaded");
+  await sleep(450);
+  await waitFor("(()=>{const r=document.querySelector('#joinus-contact').getBoundingClientRect();return scrollY>0 && r.top>=-5 && r.top<innerHeight/2 && getComputedStyle(document.documentElement).scrollBehavior==='auto'})()","direct recruiting inquiry visible with reduced motion");
   await send("Page.navigate",{url:base+"/join-us?utm_source=qa-partner&utm_campaign=qa-campaign&token=not-for-intake"});
   const jf='[data-inquiry-form="agent"] form';
-  await waitFor("!!document.querySelector("+JSON.stringify(jf)+")","public Join Us shared form");
+  await waitFor("document.readyState==='complete' && location.search.includes('utm_source=qa-partner') && location.hash==='' && !!document.querySelector("+JSON.stringify(jf)+")","public Join Us shared form");
   assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth+1"));
+  await click('a[href="#joinus-contact"]');
+  await waitFor("location.hash==='#joinus-contact' && document.activeElement.id==='joinus-contact'","recruiting anchor retains native focus and fragment");
   await fill(jf+" input[type=text]","Synthetic Join Us");
   await fill(jf+" input[type=email]","join@example.invalid");
-  const beforeJoin=intakeRequests;mockSuccess=true;
-  await ev("(()=>{const f=document.querySelector("+JSON.stringify(jf)+");f.requestSubmit();f.requestSubmit();})()");
+  const beforeJoin=intakeRequests;mockSuccess=true;holdMockReceipt=true;
+  await ev("(()=>{const f=document.querySelector("+JSON.stringify(jf)+");f.querySelector('input[type=email]').focus();f.requestSubmit();f.requestSubmit();})()");
+  await until(()=>heldMockReceipt,"intercepted synthetic recruiting receipt held");
+  await ev("document.querySelector('header a[href=\"/\"]').focus()");
+  assert.ok(await ev("document.activeElement===document.querySelector('header a[href=\"/\"]')"));
+  holdMockReceipt=false;
+  await send("Fetch.fulfillRequest",heldMockReceipt);heldMockReceipt=null;
   await waitFor("!!document.querySelector('[data-inquiry-form] [role=status]')","mock Join Us receipt");
+  assert.ok(await ev("document.activeElement===document.querySelector('header a[href=\"/\"]')"),"receipt does not steal focus after visitor moves away");
+  await send("Emulation.setEmulatedMedia",{features:[]});
   assert.equal(intakeRequests-beforeJoin,1);
   assert.ok(lastIntakeBody.includes("Join Us")&&lastIntakeBody.includes("landing_utm_campaign")&&lastIntakeBody.includes("qa-campaign")&&!lastIntakeBody.includes("not-for-intake"),lastIntakeBody);
   console.log("PASS public Join Us common intake and privacy-preserving campaign attribution");
@@ -242,6 +288,12 @@ try {
     assert.ok(details.noindex.includes("noindex"));
     assert.ok(await ev("!!document.querySelector('[data-feature="+feature+"]') && !document.querySelector('[data-feature="+excluded+"]')"));
     assert.equal(await ev("document.querySelectorAll('script[src],iframe').length"),0);
+    await tabKey();
+    await waitFor("document.activeElement===document.querySelector('.skip-link')","preview skip link first keyboard stop");
+    assert.ok(await ev("(()=>{const s=getComputedStyle(document.activeElement);return s.outlineStyle==='solid' && parseFloat(s.outlineWidth)>=3 && s.outlineColor==='rgb(255, 255, 255)' && s.boxShadow.includes('rgb(0, 0, 0)')})()"),"dual-tone focus indicator present");
+    await click('.skip-link');
+    await waitFor("location.hash==='#top' && document.activeElement.id==='top'","preview skip link moves focus");
+    assert.ok(await ev("(()=>{const labels=[...document.querySelectorAll('.card [data-intent]')].map(e=>e.textContent.trim());return labels.length>=2 && new Set(labels).size===labels.length && labels.every(x=>x.length>0 && x!=='Learn more')})()"),"meaningful nonempty distinct card labels");
     const before=intakeRequests;
     await click('.hero [data-intent="Selling"]');
     await waitFor("document.querySelector('select[name=intent]').value==='Selling'","intent selects");
@@ -250,7 +302,15 @@ try {
     await ev("document.querySelector('#preview-inquiry').requestSubmit()");
     await waitFor("document.querySelector('#preview-result').textContent.includes('Nothing was sent or saved')","offline form result");
     assert.equal(intakeRequests,before);
-    console.log("PASS agent template",slug,tier,width,"responsive branding, feature isolation, offline inquiry");
+    // DOM-only stress values at the existing schema limits (no new profile or endpoint).
+    await ev("(()=>{document.querySelector('.brand .identity').firstChild.textContent='W'.repeat(100);document.querySelector('.brand .identity small').textContent='W'.repeat(120);document.querySelector('.hero h1').textContent='W'.repeat(140);document.querySelector('.markets li').textContent='W'.repeat(80)})()");
+    for(const narrowWidth of [320,390]) {
+      await size(narrowWidth,844,true);
+      await waitFor("innerWidth==="+narrowWidth,"preview narrow viewport");
+      assert.ok(await ev("(()=>{const nodes=[...document.querySelectorAll('.brand .identity,.hero h1,.markets li')];return document.documentElement.scrollWidth<=innerWidth+1 && nodes.length>=3 && nodes.every(e=>e.scrollWidth<=e.clientWidth+1 && e.getBoundingClientRect().right<=innerWidth+1)})()"),"schema-limit text reflow at "+narrowWidth);
+    }
+    assert.equal(intakeRequests,before);
+    console.log("PASS agent template",slug,tier,width,"responsive branding, feature isolation, offline inquiry, keyboard focus and schema-limit DOM reflow");
   }
   for(const [width,height] of [[320,640],[390,844],[1440,900]]) {
     await size(width,height,width<800);
