@@ -28,8 +28,8 @@ function privateFile(path:string){
 function pathnameIdentity(path:string){
   privateFile(path);
   const directory=lstatSync(dirname(path),{bigint:true}), file=lstatSync(path,{bigint:true});
-  if(!directory.isDirectory() || !file.isFile() || file.nlink!==1n ||
-    (directory.mode&0o077n)!==0n || (file.mode&0o077n)!==0n ||
+  if(!directory.isDirectory() || !file.isFile() || file.nlink!==BigInt(1) ||
+    (directory.mode&BigInt(0o077))!==BigInt(0) || (file.mode&BigInt(0o077))!==BigInt(0) ||
     (process.getuid && (directory.uid!==BigInt(process.getuid()) || file.uid!==BigInt(process.getuid())))) throw new Error("Receipt pathname identity unavailable");
   return {directoryDev:directory.dev,directoryIno:directory.ino,fileDev:file.dev,fileIno:file.ino};
 }
