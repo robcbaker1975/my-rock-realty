@@ -427,7 +427,7 @@ export default function SellingAHomeColorado() {
       </section>
 
       {/* ── CONTACT CTA ─────────────────────────────────────────────── */}
-      <section id="contact-rob" style={{ background: DEEP_CHARCOAL }} className="py-20 sm:py-28">
+      <section id="contact-rob" tabIndex={-1} style={{ background: DEEP_CHARCOAL }} className="scroll-mt-24 py-20 sm:py-28">
         <div className="max-w-3xl mx-auto px-8">
           <p className="text-xs font-semibold tracking-widest uppercase mb-4" style={{ color: GOLD }}>
             Get in Touch
@@ -465,6 +465,16 @@ export default function SellingAHomeColorado() {
             </a>
           </div>
           <ClientInquiryForm variant="seller" source="Colorado Seller Guide" title="Request your pricing and positioning review" />
+          <div className="mt-10 rounded-xl border border-white/20 bg-white/5 p-5 sm:p-8 text-white">
+            <h3 className="text-xl font-semibold mb-3" style={{ fontFamily: "Outfit, sans-serif" }}>What to expect from a pricing review</h3>
+            <p className="text-white/85 mb-4">A comparative market analysis (CMA) is a broker-reviewed comparison, not an instant home value or an appraisal.</p>
+            <ul className="list-disc pl-5 space-y-2 text-white/85">
+              <li>A review of relevant, verified closed sales and current competition when authorized and available.</li>
+              <li>Differences in property size, condition, features, location and available concession evidence.</li>
+              <li>A discussion of a supported price range, assumptions and launch strategy. If evidence is insufficient, a range may not be available.</li>
+            </ul>
+            <p className="text-white/85 mt-4">You can start with a general property area and timeline; an exact address is not required for the initial inquiry. Please do not send contracts, financial documents or private records.</p>
+          </div>
         </div>
       </section>
     </>

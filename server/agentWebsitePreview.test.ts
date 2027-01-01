@@ -48,6 +48,14 @@ describe("agent website template foundation",()=>{
       expect(h).toContain("Nothing was sent or saved");
       expect(h).not.toMatch(/leadconnector|googletagmanager|mbb2\.com|<iframe/i);
       expect(h).not.toContain("/api/trpc");
+      expect(h).not.toMatch(/<form\b|\bformaction=|\baction=|type="submit"|method="post"/i);
+      expect(h).toContain('id="preview-inquiry" role="group"');
+      for(const id of ["preview-name","preview-email","preview-intent","preview-message","preview-test"]){
+        expect(h).toMatch(new RegExp('<(?:input|select|textarea|button)\\b[^>]*id="'+id+'"[^>]*\\bdisabled\\b'));
+      }
+      expect(h).toContain('id="preview-test" type="button" disabled');
+      expect(h).toContain("Preview unavailable until the local script is ready. No submission is possible.");
+      expect(h).not.toMatch(/\b(?:localStorage|sessionStorage|indexedDB|sendBeacon|XMLHttpRequest|fetch)\b/);
     }
     expect(PREVIEW_CSP).toContain("connect-src 'none'");
     expect(PREVIEW_CSP).toContain("form-action 'none'");

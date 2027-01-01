@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import superjson from "superjson";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const base = "http://127.0.0.1:18641";
@@ -19,7 +20,27 @@ try {
   const tab=await until(async()=> (await (await fetch("http://127.0.0.1:9229/json/list")).json()).find(t=>t.type==="page"), "Chrome page");
   ws=new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise((resolve,reject)=>{ws.addEventListener("open",resolve,{once:true});ws.addEventListener("error",reject,{once:true});});
-  const pending=new Map();let id=0, intakeRequests=0, blocked=0, mockSuccess=false, lastIntakeBody="", holdMockReceipt=false, heldMockReceipt=null;
+  const pending=new Map();let id=0, intakeRequests=0, blocked=0, mockSuccess=false, lastIntakeBody="", lastIntakeTarget=null, holdMockReceipt=false, heldMockReceipt=null;
+  let previewGuard=null, previewDenied=0, previewNonRead=0, previewOutbound=0;
+  let previewResponse=null;
+  function parsedIntake(expectedType,expectedSource,expectedEmail) {
+    let data;
+    try {
+      const envelope=JSON.parse(lastIntakeBody);
+      assert.ok(lastIntakeTarget?.method==="POST" &&
+        lastIntakeTarget.url===base+"/api/trpc/contact.submit?batch=1");
+      assert.ok(Object.keys(envelope).length===1 && Object.hasOwn(envelope,"0"));
+      assert.ok(Object.hasOwn(envelope["0"],"json"));
+      data=superjson.deserialize(envelope["0"]);
+    } catch {
+      throw Error("Expected one valid intercepted tRPC contact.submit batch; payload withheld");
+    }
+    assert.ok(data && typeof data==="object" && !Array.isArray(data) &&
+      data.form_type===expectedType && data.type===expectedType &&
+      data.source===expectedSource && data.email===expectedEmail,
+      "Exact intake classification, source and fictional email must match");
+    return data;
+  }
   function send(method,params={}) {
     return new Promise((resolve,reject)=>{
       const n=++id; pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));
@@ -28,12 +49,28 @@ try {
   ws.addEventListener("message", ev=>{
     const m=JSON.parse(ev.data);
     if(m.id) { const p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);} }
+    if(m.method==="Network.responseReceived" && previewGuard &&
+        m.params.type==="Document" && m.params.response.url===previewResponse?.url) {
+      const {status,headers}=m.params.response;
+      previewResponse={url:previewResponse.url,status,headers:Object.fromEntries(
+        Object.entries(headers).map(([key,value])=>[key.toLowerCase(),String(value)]))};
+    }
     if(m.method==="Fetch.requestPaused") {
       const {requestId,request}=m.params;
+      if(previewGuard && request.url===base+"/favicon.ico"&&["GET","HEAD"].includes(request.method)) {
+        void send("Fetch.fulfillRequest",{requestId,responseCode:204,body:""});return;
+      }
+      if(previewGuard && (!["GET","HEAD"].includes(request.method) || !previewGuard.has(request.url))) {
+        previewDenied++;
+        if(!["GET","HEAD"].includes(request.method)) previewNonRead++;
+        if(!request.url.startsWith(base+"/")) previewOutbound++;
+        void send("Fetch.failRequest",{requestId,errorReason:"BlockedByClient"});return;
+      }
       if(!request.url.startsWith(base+"/")) { blocked++;void send("Fetch.failRequest",{requestId,errorReason:"BlockedByClient"});return; }
       if(request.url.includes("/api/trpc/contact.submit")) {
         intakeRequests++;
         lastIntakeBody=request.postData||"";
+        lastIntakeTarget={url:request.url,method:request.method};
         if(mockSuccess) {
           const result={result:{data:{json:{success:true}}}};
           const payload=request.url.includes("batch=1")?[result]:result;
@@ -112,11 +149,37 @@ try {
   assert.ok(await ev("!!document.querySelector('nav a[href=\"/fort-collins-co-homes-for-sale/\"]') && !!document.querySelector('nav a[href=\"/real-estate-coaching\"]') && !document.querySelector('nav a[href=\"/fort-collins-homes-for-sale\"]') && !document.querySelector('nav a[href=\"/coaching\"]')"));
   console.log("PASS both desktop disclosures: closed tab order, open Tab, Escape, focus exit and canonical links");
   const fill=async(sel,v)=>ev("(()=>{const e=document.querySelector("+JSON.stringify(sel)+");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,"+JSON.stringify(v)+");e.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  // Changed-v1.9 assertions run in the existing local-only browser, not a second suite.
+  async function assertPrivacy(formSelector) {
+    const result=await ev("(()=>{const f=document.querySelector("+JSON.stringify(formSelector)+"),t=f.querySelector('textarea');const id=t?.getAttribute('aria-describedby');const p=id&&document.getElementById(id);return {valid:!!(t&&t.labels?.length&&id&&p&&f.contains(p)&&[...document.querySelectorAll('[id]')].filter(n=>n.id===id).length===1&&p.getClientRects().length&&getComputedStyle(p).visibility==='visible'&&p.textContent.includes('Do not include passwords')),optional:t&&!t.required}})()");
+    assert.ok(result.valid&&result.optional,"visible, unique associated optional-message privacy guidance");
+  }
+  async function guideAnchor(path,variant) {
+    const selector='#hero a[href="#contact-rob"]';
+    for(const [w,h] of [[320,640],[390,844],[768,1024]]) {
+      await size(w,h);await goto(path);
+      await waitFor("!!document.querySelector('#contact-rob [data-inquiry-form="+variant+"] form')","mounted "+variant+" consultation");
+      assert.ok(await visible(selector));
+      assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth+1"));
+      await ev("document.querySelector("+JSON.stringify(selector)+").focus()");
+      assert.ok(await ev("document.activeElement===document.querySelector("+JSON.stringify(selector)+")"));
+      await send("Input.dispatchKeyEvent",{type:"keyDown",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
+      await send("Input.dispatchKeyEvent",{type:"keyUp",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
+      await waitFor("(()=>{const el=document.querySelector('#contact-rob'),r=el.getBoundingClientRect(),nav=document.querySelector('nav');return location.hash==='#contact-rob'&&document.activeElement===el&&r.top>=Math.max(0,nav?.getBoundingClientRect().bottom||0)-2&&r.top<innerHeight/2})()","keyboard consultation anchor visible below navigation "+variant+" "+w);
+    }
+    await size(390,844);await goto(path+'#contact-rob');
+    await waitFor("(()=>{const el=document.querySelector('#contact-rob'),r=el?.getBoundingClientRect(),nav=document.querySelector('nav');return location.hash==='#contact-rob'&&!!el.querySelector('form')&&r.top>=Math.max(0,nav?.getBoundingClientRect().bottom||0)-2&&r.top<innerHeight/2})()","direct consultation fragment visible "+variant);
+    console.log("PASS changed consultation fragment and keyboard focus",variant);
+  }
   async function testForm(path,formSelector,success) {
     await size(390,844);await goto(path);
     await waitFor("!!document.querySelector("+JSON.stringify(formSelector)+")","mounted inquiry form");
     await ev("document.querySelector("+JSON.stringify(formSelector)+").scrollIntoView({block:'start'})");
     const q=field=>formSelector+" "+field;
+    await assertPrivacy(formSelector);
+    if(path==="/selling-a-home-in-colorado/") {
+      assert.ok(await ev("(()=>{const f=document.querySelector('[data-inquiry-form=seller] form'),area=f.querySelector('input[id$=property-address]'),h=[...document.querySelectorAll('#contact-rob h3')].find(e=>e.textContent.includes('What to expect from a pricing review'));return !!(area&&!area.required&&h&&(f.compareDocumentPosition(h)&Node.DOCUMENT_POSITION_FOLLOWING)&&h.parentElement.textContent.includes('not an instant home value or an appraisal')&&h.parentElement.textContent.includes('If evidence is insufficient')&&h.parentElement.textContent.includes('exact address is not required'))})()"),"optional seller area and review explanation follows form");
+    }
     const b=await ev("(()=>{const e=document.querySelector("+JSON.stringify(q('input[type=text]'))+"); const f=e.closest('form');return {height:e.getBoundingClientRect().height, width:f.getBoundingClientRect().width, viewport:innerWidth, font:getComputedStyle(e).fontSize, required:e.required}})()");
     assert.ok(b.height>=44 && b.width<=b.viewport && parseFloat(b.font)>=16 && b.required,JSON.stringify(b));
     const phone=q('input[type=tel]'),checkbox=q('input[type=checkbox]');
@@ -136,9 +199,16 @@ try {
       await waitFor("!!document.querySelector('#contact form [role=alert] a[href=\"tel:+17203636544\"]')","unconfirmed receipt actionable error");
     }
     assert.equal(intakeRequests-before,1,"rapid duplicate submit");
+    if(path==="/selling-a-home-in-colorado/") {
+      const data=parsedIntake("Seller Intake","Colorado Seller Guide","qa@example.invalid");
+      assert.ok(Array.isArray(data.interests)&&!data.interests.some(x=>typeof x==="string"&&x.startsWith("Property Address/Area:")),"seller optional address omitted");
+    } else {
+      parsedIntake(undefined,"Homepage Contact","qa@example.invalid");
+    }
     console.log("PASS",path,"touch targets, phone-dependent opt-in, duplicate submit and",success?"mock confirmation":"safe error");
   }
   await testForm("/","#contact form",false);
+  await guideAnchor("/selling-a-home-in-colorado/","seller");
   await testForm("/selling-a-home-in-colorado/","[data-inquiry-form] form",true);
   for (const path of ["/denver-homes-for-sale/","/parker-co-homes-for-sale/","/douglas-co-homes-for-sale/","/colorado-springs-co-homes-for-sale","/fort-collins-co-homes-for-sale/","/boulder-homes-for-sale/"]) {
     await send("Page.navigate",{url:base+path});
@@ -168,7 +238,8 @@ try {
     await ev("(()=>{const f=document.querySelector("+JSON.stringify(f)+");f.requestSubmit();f.requestSubmit();})()");
     await waitFor("!!document.querySelector('[data-inquiry-form] [role=status]')","mock confirmed tour receipt");
     assert.equal(intakeRequests-before,1);
-    assert.ok(lastIntakeBody.includes(type)&&lastIntakeBody.includes("Requested package (not booked): 2 Showing Days")&&lastIntakeBody.includes("Synthetic Denver"),lastIntakeBody);
+    const data=parsedIntake(type,variant==="rental"?"Rental Tour Support":"PCS Relocation Tour Support Page","qa@example.invalid");
+    assert.ok(Array.isArray(data.interests)&&data.interests.includes("Requested package (not booked): 2 Showing Days")&&data.interests.includes("Preferred area (self-reported): Synthetic Denver"),"exact tour detail; no booked claim");
     console.log("PASS",path,"package selection, attribution, mobile and duplicate-safe synthetic inquiry");
   }
   for (const [interest,type] of [["Brokerage affiliation","Agent Lead Generation"],["Website support only","Agent Website Inquiry"]]) {
@@ -189,7 +260,8 @@ try {
     await ev("(()=>{const f=document.querySelector("+JSON.stringify(f)+");f.requestSubmit();f.requestSubmit();})()");
     await waitFor("!!document.querySelector('[data-inquiry-form] [role=status]')","mock agent receipt");
     assert.equal(intakeRequests-before,1);
-    assert.ok(lastIntakeBody.includes(type)&&lastIntakeBody.includes(interest)&&lastIntakeBody.includes("independent verification required")&&lastIntakeBody.includes("Synthetic Denver"),lastIntakeBody);
+    const data=parsedIntake(type,"For Colorado Agents","agent@example.invalid");
+    assert.ok(Array.isArray(data.interests)&&data.interests.includes("Agent interest (self-reported): "+interest)&&data.interests.includes("License status (self-reported; independent verification required): Active Colorado license (self-reported)")&&data.interests.includes("Markets of Interest: Synthetic Denver"),"agent detail and verification caveat");
     assert.ok(await ev("document.querySelector('[data-inquiry-form] [role=status]').textContent.includes('No affiliation')"));
     console.log("PASS agent inquiry",interest,"mobile, separate classification, duplicate-safe and no provisioning");
   }
@@ -205,6 +277,7 @@ try {
   assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth+1"));
   await click('a[href="#joinus-contact"]');
   await waitFor("location.hash==='#joinus-contact' && document.activeElement.id==='joinus-contact'","recruiting anchor retains native focus and fragment");
+  assert.ok(await ev("(()=>{const el=document.querySelector('#joinus-contact');return el.textContent.includes('website support on its own')&&el.textContent.includes('no affiliation, website, account or income is granted')&&el.textContent.includes('Please do not send license documents, credentials, client records or financial information here.')&&[...el.querySelectorAll('h2,p')].some(e=>e.getClientRects().length&&e.textContent.includes('no affiliation, website, account or income is granted'))})()"),"public recruiting clarification and existing privacy guidance");
   await fill(jf+" input[type=text]","Synthetic Join Us");
   await fill(jf+" input[type=email]","join@example.invalid");
   const beforeJoin=intakeRequests;mockSuccess=true;holdMockReceipt=true;
@@ -218,7 +291,8 @@ try {
   assert.ok(await ev("document.activeElement===document.querySelector('header a[href=\"/\"]')"),"receipt does not steal focus after visitor moves away");
   await send("Emulation.setEmulatedMedia",{features:[]});
   assert.equal(intakeRequests-beforeJoin,1);
-  assert.ok(lastIntakeBody.includes("Join Us")&&lastIntakeBody.includes("landing_utm_campaign")&&lastIntakeBody.includes("qa-campaign")&&!lastIntakeBody.includes("not-for-intake"),lastIntakeBody);
+  const joinData=parsedIntake("Agent Lead Generation","Join Us","join@example.invalid");
+  assert.ok(joinData.landing_utm_campaign==="qa-campaign" && joinData.landing_utm_source==="qa-partner" && !JSON.stringify(joinData).includes("not-for-intake"),"exact approved campaign fields only; token excluded");
   console.log("PASS public Join Us common intake and privacy-preserving campaign attribution");
   await size(390,844);
   await goto("/colorado-home-buying-workshop/resources/needs-wants-dreams/");
@@ -239,6 +313,29 @@ try {
   assert.ok(await ev("!!document.querySelector('#property-search a[href=\"#contact-rob\"]')"));
   assert.ok(await ev("!!document.querySelector('bb-widget[data-type=Disclaimer]')"));
   console.log("PASS public search entry and buyer-help fallback with provider blocked");
+  await guideAnchor("/buying-a-home-colorado/","buyer");
+  const bf='#contact-rob [data-inquiry-form="buyer"] form';
+  await assertPrivacy(bf);
+  await fill(bf+' input[type=text]',"Synthetic Buyer");
+  await fill(bf+' input[type=email]',"buyer@example.invalid");
+  const beforeBuyer=intakeRequests;mockSuccess=true;
+  await ev("document.querySelector("+JSON.stringify(bf)+").requestSubmit()");
+  await waitFor("!!document.querySelector('#contact-rob [data-inquiry-form] [role=status]')","mock buyer consultation receipt");
+  assert.equal(intakeRequests-beforeBuyer,1);
+  parsedIntake("Buyer Intake","Colorado Buyer Guide","buyer@example.invalid");
+  const historical="/blog/denver-real-estate-market-report-2025/";
+  for(const [w,h] of [[390,844],[1440,900]]) {
+    await size(w,h,w<800);await goto(historical);
+    await waitFor("(()=>{const p=[...document.querySelectorAll('p')].find(e=>e.textContent.includes('Historical report for 2025.'));return !!(p&&p.getClientRects().length&&p.textContent.includes('not current market conditions or a property-specific CMA'))})()","historical banner");
+    assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth+1"));
+    const linkSelector='a[href="/selling-a-home-in-colorado/"]';
+    const labels=await ev("[...document.querySelectorAll("+JSON.stringify(linkSelector)+")].map(e=>e.textContent.trim().toLowerCase())");
+    assert.ok(labels.includes("seller's guide")&&labels.includes("explore seller guides"),"both historical report links use canonical seller guide");
+    const label=w===390?"seller's guide":"explore seller guides";
+    await ev("[...document.querySelectorAll("+JSON.stringify(linkSelector)+")].find(e=>e.textContent.trim().toLowerCase()==="+JSON.stringify(label)+").click()");
+    await waitFor("location.pathname==='/selling-a-home-in-colorado/' && !!document.querySelector('#contact-rob [data-inquiry-form=seller] form') && document.querySelectorAll('link[rel=canonical]').length===1 && document.querySelector('link[rel=canonical]').href==='https://myrockhomes.com/selling-a-home-in-colorado/'","canonical seller guide navigated");
+  }
+  console.log("PASS historical report banner and both canonical seller links");
   for(const path of ["/listing-results","/listing-details"]) {
     await send("Page.navigate",{url:base+path});
     await waitFor("document.readyState==='complete' && !!document.querySelector('nav[aria-label=\"Property search navigation\"]')","standalone IDX foundation");
@@ -275,19 +372,92 @@ try {
   console.log("PASS direct local preview image delivery and redirect negatives");
   // Both isolated preview namespaces deliberately deny all proxy headers.
   await send("Network.setExtraHTTPHeaders",{headers:{}});
+  const storageState=()=>ev("(()=>{const snapshot=s=>Array.from({length:s.length},(_,i)=>s.key(i)).sort().map(k=>[k,s.getItem(k)]);return JSON.stringify([snapshot(localStorage),snapshot(sessionStorage),document.cookie])})()");
+  function assertPreviewHeaders() {
+    const headers=previewResponse?.headers;
+    assert.ok(previewResponse?.status===200 && headers &&
+      headers["cache-control"]==="no-store" &&
+      headers["content-security-policy"]?.split(";").map(x=>x.trim()).includes("form-action 'none'") &&
+      headers["content-security-policy"]?.split(";").map(x=>x.trim()).includes("connect-src 'none'"),
+      "actual preview response denies native form and connection");
+  }
+  async function disabledScriptPreview(path,marker) {
+    await send("Emulation.setScriptExecutionDisabled",{value:true});
+    let timer,listener;
+    try {
+      const loaded=new Promise((resolve,reject)=>{
+        listener=event=>{if(JSON.parse(event.data).method==="Page.loadEventFired")resolve();};
+        ws.addEventListener("message",listener);
+        timer=setTimeout(()=>reject(Error("No-script preview load timed out")),15000);
+      });
+      await send("Page.navigate",{url:base+path});
+      await loaded;
+    } finally {
+      clearTimeout(timer);if(listener)ws.removeEventListener("message",listener);
+      await send("Emulation.setScriptExecutionDisabled",{value:false});
+    }
+    await waitFor("location.pathname==="+JSON.stringify(path)+" && document.readyState==='complete' && !!document.querySelector('#preview-inquiry')","no-script preview loaded");
+    assert.ok(await ev("(()=>{const c=[...document.querySelectorAll('#preview-inquiry input,#preview-inquiry select,#preview-inquiry textarea,#preview-inquiry button')];return c.length===5&&c.every(e=>e.disabled&&!e.form)&&!document.querySelector('form,[form],[formaction],[type=submit]')&&document.querySelector('#preview-result').textContent.includes('No submission is possible')})()"),"no script: no native form owner, all controls disabled");
+    assertPreviewHeaders();
+    const beforeStorage=await storageState();
+    assert.ok(!beforeStorage.includes(marker),"synthetic browser marker not present before attempt");
+    // Seed fictional DOM values for the negative only, without removing disabled flags or adding a form.
+    const points=await ev("(()=>{const n=document.querySelector('#preview-name'),e=document.querySelector('#preview-email'),b=document.querySelector('#preview-test');n.value="+JSON.stringify(marker)+";e.value='qa@example.invalid';b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
+    await send("Emulation.setScriptExecutionDisabled",{value:true});
+    try {
+      await send("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...points});
+      await send("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...points});
+      await send("Input.dispatchKeyEvent",{type:"keyDown",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
+      await send("Input.dispatchKeyEvent",{type:"keyUp",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
+      await sleep(150);
+    } finally {
+      await send("Emulation.setScriptExecutionDisabled",{value:false});
+    }
+    assert.ok(await ev("location.href==="+JSON.stringify(base+path)+" && document.querySelector('#preview-result').textContent.includes('No submission is possible') && [...document.querySelectorAll('#preview-inquiry input,#preview-inquiry select,#preview-inquiry textarea,#preview-inquiry button')].every(e=>e.disabled&&!e.form)"),"disabled native attempt cannot navigate or claim success");
+    assert.ok(await storageState()===beforeStorage,"no script: origin local/session storage and visible cookies unchanged");
+    return beforeStorage;
+  }
   for (const [slug,tier,feature,excluded,width,height] of [
     ["myrock-agent","growth","idxSearch","referral",390,844],
     ["alternate-brand","starter","referral","idxSearch",1440,900]
   ]) {
     await size(width,height,width<800);
     const path="/__agent-preview/"+slug;
-    await send("Page.navigate",{url:base+path});
-    await waitFor("location.pathname==="+JSON.stringify(path)+" && !!document.querySelector('#preview-inquiry') && document.readyState==='complete'","isolated branded preview");
-    const details=await ev("(()=>({tier:document.querySelector('main').dataset.templateTier,view:innerWidth,scroll:document.documentElement.scrollWidth,noindex:document.querySelector('meta[name=robots]').content,img:document.querySelector('.hero img').naturalWidth,formWidth:document.querySelector('form').getBoundingClientRect().width}))()");
+    // Direct synthetic HTTP negative, separate from browser-native zero-transfer checks.
+    // Fixed loopback origin, registered fixture only; never follow redirects.
+    const probe="SYNTHETIC_PREVIEW_POST_PROBE_ONLY_"+slug;
+    const browserMarker="SYNTHETIC_PREVIEW_BROWSER_ONLY_"+slug;
+    const probeBody=new URLSearchParams({message:probe}).toString();
+    assert.ok(Buffer.byteLength(probeBody)<=128,"bounded fictional POST");
+    const rejection=await fetch(base+path,{
+      method:"POST",redirect:"manual",signal:AbortSignal.timeout(5000),
+      headers:{"Content-Type":"application/x-www-form-urlencoded"},
+      body:probeBody
+    });
+    assert.equal(rejection.status,405,"bounded fictional preview POST rejected");
+    assert.equal(rejection.headers.get("allow"),"GET, HEAD");
+    assert.equal(rejection.headers.get("cache-control"),"no-store");
+    assert.ok(!rejection.redirected && rejection.url===base+path && !rejection.headers.has("location") && !rejection.headers.has("set-cookie"),"no redirect or cookie side effect");
+    assert.ok(await rejection.text()==="Preview cannot accept submissions","constant refusal body, no echo");
+    assert.ok(!(await readFile("/tmp/myrock-qa-server.log","utf8")).includes(probe),
+      "synthetic marker absent from isolated application log");
+    console.log("PASS bounded fictional direct POST rejected; marker absent from local application log",slug);
+    previewGuard=new Set([path,"/media/denver-aerial.jpg","/logo-light.png","/colorado-mountain-road-hero.webp","/favicon.ico"].map(x=>base+x));
+    previewResponse={url:base+path};
+    const deniedBefore=previewDenied, nonReadBefore=previewNonRead, outboundBefore=previewOutbound, beforeNoScript=intakeRequests;
+    const beforeStorage=await disabledScriptPreview(path,browserMarker);
+    assert.equal(previewDenied,deniedBefore,"no-script preview attempted no unapproved request");
+    assert.equal(intakeRequests,beforeNoScript,"no-script preview did not dispatch");
+    previewResponse={url:base+path};
+    await send("Page.reload",{ignoreCache:true});
+    await waitFor("location.pathname==="+JSON.stringify(path)+" && !!document.querySelector('#preview-inquiry') && !document.querySelector('#preview-test').disabled && document.readyState==='complete'","isolated branded preview");
+    assertPreviewHeaders();
+    const details=await ev("(()=>({tier:document.querySelector('main').dataset.templateTier,view:innerWidth,scroll:document.documentElement.scrollWidth,noindex:document.querySelector('meta[name=robots]').content,img:document.querySelector('.hero img').naturalWidth,formWidth:document.querySelector('#preview-inquiry').getBoundingClientRect().width}))()");
     assert.equal(details.tier,tier);assert.ok(details.scroll<=details.view+1&&details.formWidth<=details.view&&details.img>0,JSON.stringify(details));
     assert.ok(details.noindex.includes("noindex"));
     assert.ok(await ev("!!document.querySelector('[data-feature="+feature+"]') && !document.querySelector('[data-feature="+excluded+"]')"));
     assert.equal(await ev("document.querySelectorAll('script[src],iframe').length"),0);
+    assert.ok(await ev("(()=>{const el=document.querySelector('#preview-inquiry');return !document.querySelector('form,[form],[formaction],[type=submit]')&&el.textContent.includes('No lead is sent, stored or routed')&&document.querySelector('#contact').textContent.includes('Do not enter real personal or client information')&&[...el.querySelectorAll('input,select,textarea,button')].every(e=>!e.form&&!e.disabled)})()"),"scripted preview remains disconnected; warnings visible; no form owner");
     await tabKey();
     await waitFor("document.activeElement===document.querySelector('.skip-link')","preview skip link first keyboard stop");
     assert.ok(await ev("(()=>{const s=getComputedStyle(document.activeElement);return s.outlineStyle==='solid' && parseFloat(s.outlineWidth)>=3 && s.outlineColor==='rgb(255, 255, 255)' && s.boxShadow.includes('rgb(0, 0, 0)')})()"),"dual-tone focus indicator present");
@@ -296,12 +466,13 @@ try {
     assert.ok(await ev("(()=>{const labels=[...document.querySelectorAll('.card [data-intent]')].map(e=>e.textContent.trim());return labels.length>=2 && new Set(labels).size===labels.length && labels.every(x=>x.length>0 && x!=='Learn more')})()"),"meaningful nonempty distinct card labels");
     const before=intakeRequests;
     await click('.hero [data-intent="Selling"]');
-    await waitFor("document.querySelector('select[name=intent]').value==='Selling'","intent selects");
-    await fill('#preview-inquiry input[name=name]',"Synthetic Preview");
-    await fill('#preview-inquiry input[name=email]',"qa@example.invalid");
-    await ev("document.querySelector('#preview-inquiry').requestSubmit()");
+    await waitFor("document.querySelector('#preview-intent').value==='Selling'","intent selects");
+    await fill('#preview-name',browserMarker);
+    await fill('#preview-email',"qa@example.invalid");
+    await click('#preview-test');
     await waitFor("document.querySelector('#preview-result').textContent.includes('Nothing was sent or saved')","offline form result");
     assert.equal(intakeRequests,before);
+    assert.ok(await ev("!document.querySelector('#preview-name').value&&!document.querySelector('#preview-email').value&&!document.querySelector('#preview-message').value&&document.querySelector('#preview-intent').selectedIndex===0"),"preview clears fictional input");
     // DOM-only stress values at the existing schema limits (no new profile or endpoint).
     await ev("(()=>{document.querySelector('.brand .identity').firstChild.textContent='W'.repeat(100);document.querySelector('.brand .identity small').textContent='W'.repeat(120);document.querySelector('.hero h1').textContent='W'.repeat(140);document.querySelector('.markets li').textContent='W'.repeat(80)})()");
     for(const narrowWidth of [320,390]) {
@@ -310,6 +481,15 @@ try {
       assert.ok(await ev("(()=>{const nodes=[...document.querySelectorAll('.brand .identity,.hero h1,.markets li')];return document.documentElement.scrollWidth<=innerWidth+1 && nodes.length>=3 && nodes.every(e=>e.scrollWidth<=e.clientWidth+1 && e.getBoundingClientRect().right<=innerWidth+1)})()"),"schema-limit text reflow at "+narrowWidth);
     }
     assert.equal(intakeRequests,before);
+    assert.equal(previewDenied,deniedBefore,"scripted and no-script preview attempted no unapproved request");
+    assert.equal(previewNonRead,nonReadBefore,"preview attempted zero non-read requests");
+    assert.equal(previewOutbound,outboundBefore,"preview attempted zero outbound requests");
+    assert.ok(await ev("location.origin+location.pathname==="+JSON.stringify(base+path)+" && !location.search"),"no preview URL data leakage");
+    assert.ok(await storageState()===beforeStorage,"scripted/no-script origin local/session storage and visible cookies unchanged");
+    const appLog=await readFile("/tmp/myrock-qa-server.log","utf8");
+    assert.ok(!appLog.includes(probe)&&!appLog.includes(browserMarker),"both fictional markers absent from isolated application log");
+    console.log("PASS V06 bounded direct POST, delivered CSP, native-disabled and scripted guard, unchanged browser storage, no app-log canary",slug);
+    previewGuard=null;
     console.log("PASS agent template",slug,tier,width,"responsive branding, feature isolation, offline inquiry, keyboard focus and schema-limit DOM reflow");
   }
   for(const [width,height] of [[320,640],[390,844],[1440,900]]) {

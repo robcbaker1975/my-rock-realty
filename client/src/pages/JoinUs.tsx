@@ -640,6 +640,8 @@ export default function JoinUs() {
       <section id="joinus-contact" tabIndex={-1} className="py-12 sm:py-16 md:py-20 bg-warm-white border-t border-gold/10">
         <div className="container max-w-3xl">
           <div className="bg-charcoal text-cream rounded-xl p-4 sm:p-8">
+            <h2 className="text-2xl font-semibold mb-3" style={{ fontFamily: "'Outfit', sans-serif" }}>Choose the conversation you need</h2>
+            <p className="text-cream/80 mb-4">Explore brokerage affiliation, website support on its own, or ask about your options. Your inquiry is reviewed individually; no affiliation, website, account or income is granted by submitting it.</p>
             <ClientInquiryForm variant="agent" source="Join Us" title="Tell Rob About Your Situation" />
           </div>
         </div>

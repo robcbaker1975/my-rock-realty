@@ -47,6 +47,9 @@ export default function DenverMarketReport2025() {
             This report synthesizes key market data and trends to help you
             navigate the opportunities and challenges ahead.
           </p>
+          <p className="mt-5 rounded-md border border-cream/30 px-4 py-3 text-sm text-cream">
+            Historical report for 2025. These observations are not current market conditions or a property-specific CMA. Request a review of verified, current evidence before setting a price or making an offer.
+          </p>
         </div>
       </section>
 
@@ -213,7 +216,7 @@ export default function DenverMarketReport2025() {
               photography, virtual tours, or highlighting neighborhood amenities
               that appeal to your target buyer. Our{" "}
               <a
-                href="/flexible-listing-plans"
+                href="/selling-a-home-in-colorado/"
                 className="text-gold hover:text-gold/80 underline underline-offset-2 transition-colors"
               >
                 seller's guide
@@ -289,7 +292,7 @@ export default function DenverMarketReport2025() {
               Explore Buyer Guides
             </a>
             <a
-              href="/flexible-listing-plans"
+              href="/selling-a-home-in-colorado/"
               className="inline-block border border-cream text-cream font-outfit font-semibold px-8 py-3 hover:bg-cream/10 transition-colors"
             >
               Explore Seller Guides

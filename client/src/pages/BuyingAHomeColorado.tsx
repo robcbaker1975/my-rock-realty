@@ -94,7 +94,13 @@ export default function BuyingAHomeColorado() {
               Sign Up for the Colorado Home Buyers Workshop
             </a>
           </div>
-          <div className="mt-6">
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <a
+              href="#contact-rob"
+              className="inline-flex min-h-12 items-center text-base font-semibold underline underline-offset-4 text-white"
+            >
+              Request a Buyer Consultation
+            </a>
             <a
               href="#property-search"
               className="text-base font-medium underline underline-offset-4 transition-opacity hover:opacity-80"
@@ -394,7 +400,7 @@ export default function BuyingAHomeColorado() {
       </section>
 
       {/* ── CONTACT CTA ─────────────────────────────────────────────── */}
-      <section id="contact-rob" style={{ background: DEEP_CHARCOAL }} className="py-20 sm:py-28">
+      <section id="contact-rob" tabIndex={-1} style={{ background: DEEP_CHARCOAL }} className="scroll-mt-24 py-20 sm:py-28">
         <div className="max-w-3xl mx-auto px-8">
           <p className="text-xs font-semibold tracking-widest uppercase mb-4" style={{ color: GOLD }}>
             Get in Touch

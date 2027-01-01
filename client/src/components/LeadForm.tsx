@@ -564,12 +564,16 @@ export default function LeadForm({
           <Label htmlFor={`${formId}-message`}>Message / Questions</Label>
           <Textarea
             id={`${formId}-message`}
+            aria-describedby={variant !== "agent" ? `${formId}-message-privacy` : undefined}
             maxLength={10000}
             value={message}
             onChange={e => setMessage(e.target.value)}
             placeholder="Anything else you'd like us to know?"
             rows={4}
           />
+          {variant !== "agent" && (
+            <p id={`${formId}-message-privacy`} className={`text-sm ${dark ? "text-cream/80" : "text-charcoal/70"}`}>Please share only details relevant to your inquiry. Do not include passwords, financial documents, private client records or identification numbers.</p>
+          )}
         </div>
       )}
 

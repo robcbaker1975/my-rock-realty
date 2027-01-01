@@ -278,6 +278,7 @@ export default function ContactSection() {
                 </label>
                 <textarea
                   id="contact-message"
+                  aria-describedby="contact-message-privacy"
                   maxLength={10000}
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
@@ -285,6 +286,7 @@ export default function ContactSection() {
                     className="w-full px-4 py-3.5 sm:py-3 bg-white/5 border border-white/15 rounded-lg sm:rounded text-white text-base placeholder-white/30 focus:border-gold/50 focus:outline-none transition-colors resize-none"
                   placeholder="Tell Rob about your goals, timeline, or questions..."
                 />
+                <p id="contact-message-privacy" className="mt-2 text-sm text-cream/80">Please share only details relevant to your inquiry. Do not include passwords, financial documents, private client records or identification numbers.</p>
               </div>
 
               {/* SMS Consent Checkboxes */}
